@@ -1,0 +1,459 @@
+"use client";
+
+import { useState, type MouseEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  Bell,
+  Heart,
+  Home,
+  MessageCircle,
+  ShieldCheck,
+  User,
+  Users,
+  X,
+} from "lucide-react";
+import { friendzyApi } from "@/lib/api";
+import { useAppState } from "@/lib/app-state";
+import { resolveAvatarUrl } from "@/lib/avatars";
+import { DEFAULT_AVATAR } from "@/lib/constants";
+import { FrienlyLogo } from "@/components/ui-primitives";
+
+const NAV_ITEMS = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/matches", label: "Matches", icon: Users },
+  { href: "/chats", label: "Chats", icon: MessageCircle },
+  { href: "/profile", label: "Profile", icon: User },
+];
+
+export function TopHeader({
+  title,
+  showBrand = true,
+  rightSlot,
+}: {
+  title?: string;
+  showBrand?: boolean;
+  rightSlot?: ReactNode;
+}) {
+  const {
+    user,
+    notifications,
+    markNotificationsRead,
+    activeLiveChat,
+    setPendingNavHref,
+  } = useAppState();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
+  const avatarUrl =
+    resolveAvatarUrl(user?.avatarId) || user?.photos?.[0]?.url || DEFAULT_AVATAR;
+
+  function guardLink(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (activeLiveChat) {
+      e.preventDefault();
+      setPendingNavHref(href);
+    }
+  }
+
+  return (
+    <header className="relative z-20 flex items-center justify-between px-3.5 pt-2.5 pb-1 sm:px-4 md:px-6 md:pt-4 md:pb-2">
+      <div>
+        {showBrand ? (
+          <Link
+            href="/"
+            onClick={(e) => guardLink(e, "/")}
+            aria-label="Frienly home"
+            className="inline-flex items-center"
+          >
+            <FrienlyLogo />
+          </Link>
+        ) : (
+          <h1 className="text-xl font-bold text-[#301B35] md:text-2xl">{title}</h1>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {rightSlot}
+        {user ? (
+          <>
+            <button
+              type="button"
+              aria-label="Notifications"
+              onClick={() => {
+                setNotifOpen((o) => !o);
+                void markNotificationsRead();
+              }}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#E8D7F0] bg-white text-[#301B35] shadow-xs transition hover:border-[#D978C7]"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#D978C7]" />
+              )}
+            </button>
+            <Link
+              href="/profile"
+              onClick={(e) => guardLink(e, "/profile")}
+              aria-label="My profile"
+              className="h-9 w-9 overflow-hidden rounded-full border-2 border-[#D978C7] bg-[#F4DFF0]"
+            >
+              <img
+                src={avatarUrl}
+                alt={user.profile?.displayName ?? "Profile"}
+                className="h-full w-full object-cover"
+              />
+            </Link>
+          </>
+        ) : (
+          <Link
+            href="/auth"
+            className="rounded-full bg-[#D978C7] px-4 py-2 text-xs font-semibold text-white shadow-xs"
+          >
+            Sign In
+          </Link>
+        )}
+      </div>
+
+      {notifOpen && (
+        <div className="absolute top-16 right-4 z-40 w-72 rounded-2xl border border-[#E8D7F0] bg-white p-3 shadow-lg">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-bold text-[#301B35]">Notifications</span>
+            <button
+              type="button"
+              onClick={() => setNotifOpen(false)}
+              className="text-[#8A7C8D]"
+              aria-label="Close notifications"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="max-h-64 space-y-2 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <p className="py-4 text-center text-xs text-[#8A7C8D]">
+                No notifications yet.
+              </p>
+            ) : (
+              notifications.map((n) => (
+                <div key={n.id} className="rounded-xl bg-[#FBF5FA] p-2.5">
+                  <p className="text-xs font-semibold text-[#301B35]">{n.title}</p>
+                  <p className="text-[11px] text-[#8A7C8D]">{n.body}</p>
+                  <p className="mt-1 text-[10px] text-[#D978C7]">
+                    {new Date(n.createdAt).toLocaleString()}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export function BottomNavigation() {
+  const pathname = usePathname();
+  const {
+    activeLiveChat,
+    setPendingNavHref,
+    conversations,
+    incomingRequests,
+  } = useAppState();
+  const unreadChats = conversations.reduce(
+    (sum, c) => sum + (c.unreadCount || 0),
+    0
+  );
+  const pendingReqCount = incomingRequests.length;
+
+  return (
+    <nav
+      aria-label="Primary mobile navigation"
+      className="fixed inset-x-0 bottom-2 z-30 mx-auto w-[calc(100%-1.5rem)] max-w-[400px] pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="grid grid-cols-4 items-center gap-1 rounded-[28px] border border-[#E8D7F0] bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(48,27,53,0.12)] backdrop-blur-md">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const badge =
+            href === "/chats"
+              ? unreadChats
+              : href === "/matches"
+                ? pendingReqCount
+                : 0;
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={(e) => {
+                if (activeLiveChat) {
+                  e.preventDefault();
+                  setPendingNavHref(href);
+                }
+              }}
+              aria-label={label}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 transition-all ${
+                active
+                  ? "bg-[#F4DFF0] text-[#301B35]"
+                  : "text-[#6D5E70] hover:text-[#301B35]"
+              }`}
+            >
+              <Icon
+                className={`h-4.5 w-4.5 ${active ? "text-[#D978C7]" : ""}`}
+              />
+              <span
+                className={`text-[10px] leading-none font-semibold ${
+                  active ? "text-[#301B35]" : "text-[#6D5E70]"
+                }`}
+              >
+                {label}
+              </span>
+              {badge > 0 && (
+                <span className="absolute top-1 right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D978C7] px-1 text-[9px] font-bold text-white">
+                  {badge > 9 ? "9+" : badge}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+function MatchCelebrationModal() {
+  const router = useRouter();
+  const { celebrationMatch, setCelebrationMatch, user } = useAppState();
+
+  if (!celebrationMatch) return null;
+  const myPhoto =
+    resolveAvatarUrl(user?.avatarId) || user?.photos?.[0]?.url || DEFAULT_AVATAR;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#301B35]/60 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-sm rounded-[32px] bg-white p-6 text-center shadow-2xl">
+        <div className="relative mx-auto mt-2 mb-6 flex h-52 w-60 items-center justify-center">
+          <div className="absolute top-0 left-2 h-40 w-32 -rotate-6 overflow-hidden rounded-3xl border-4 border-white shadow-md">
+            <img src={myPhoto} alt="You" className="h-full w-full object-cover" />
+          </div>
+          <div className="absolute right-2 bottom-0 h-40 w-32 rotate-6 overflow-hidden rounded-3xl border-4 border-white shadow-md">
+            <img
+              src={celebrationMatch.photo}
+              alt={celebrationMatch.name}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <span className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-[#D978C7] px-4 py-1.5 text-sm font-bold text-white shadow-md">
+            <Heart className="h-4 w-4 fill-white" />
+            It&apos;s a Match
+          </span>
+        </div>
+
+        <h2 className="text-xl font-bold text-[#301B35]">
+          You and <span className="text-[#D978C7]">{celebrationMatch.name}</span> matched!
+        </h2>
+        <p className="mt-1.5 text-xs text-[#8A7C8D]">
+          Start a genuine conversation with zero paywalls.
+        </p>
+
+        <button
+          type="button"
+          onClick={() => {
+            const target = celebrationMatch.conversationId
+              ? `/chats?thread=${celebrationMatch.conversationId}`
+              : "/chats";
+            setCelebrationMatch(null);
+            router.push(target);
+          }}
+          className="mt-5 w-full rounded-full bg-[#D978C7] py-3 text-sm font-semibold text-white shadow-xs"
+        >
+          Say Hello 👋
+        </button>
+        <button
+          type="button"
+          onClick={() => setCelebrationMatch(null)}
+          className="mt-2.5 w-full py-2 text-xs font-semibold text-[#8A7C8D]"
+        >
+          Not Now, I&apos;ll Talk Later
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    toast,
+    user,
+    activeLiveChat,
+    setActiveLiveChat,
+    pendingNavHref,
+    setPendingNavHref,
+    refreshChats,
+    conversations,
+    incomingRequests,
+  } = useAppState();
+  const unreadChats = conversations.reduce(
+    (sum, c) => sum + (c.unreadCount || 0),
+    0
+  );
+  const pendingReqCount = incomingRequests.length;
+  const [leavingChat, setLeavingChat] = useState(false);
+  const isAuthRoute = pathname.startsWith("/auth");
+
+  function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (activeLiveChat) {
+      e.preventDefault();
+      setPendingNavHref(href);
+    }
+  }
+
+  async function confirmLeaveLiveChat() {
+    if (!pendingNavHref || leavingChat) return;
+    const target = pendingNavHref;
+    setLeavingChat(true);
+    try {
+      if (activeLiveChat) {
+        await friendzyApi.chats
+          .endLiveChat(activeLiveChat.conversationId)
+          .catch(() => {});
+      }
+      setActiveLiveChat(null);
+      setPendingNavHref(null);
+      void refreshChats();
+      router.push(target);
+    } finally {
+      setLeavingChat(false);
+    }
+  }
+
+  if (isAuthRoute) {
+    return (
+      <div className="min-h-[100dvh] bg-[#FBF5FA]">
+        {children}
+        {toast && (
+          <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#301B35] px-4 py-2 text-xs font-medium text-white shadow-lg">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-[#FBF5FA] md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[#E8D7F0] bg-white p-5 md:sticky md:top-0 md:flex md:h-screen">
+        <div>
+          <Link
+            href="/"
+            onClick={(e) => handleNavClick(e, "/")}
+            aria-label="Frienly home"
+            className="inline-flex items-center"
+          >
+            <FrienlyLogo size="md" />
+          </Link>
+          <p className="mt-0.5 text-[11px] text-[#8A7C8D]">
+            Smart Friend & Dating Match
+          </p>
+
+          <nav className="mt-7 space-y-1.5" aria-label="Desktop navigation">
+            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+              const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+              const badge =
+                href === "/chats"
+                  ? unreadChats
+                  : href === "/matches"
+                    ? pendingReqCount
+                    : 0;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={(e) => handleNavClick(e, href)}
+                  className={`flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                    active
+                      ? "bg-[#F4DFF0] text-[#301B35]"
+                      : "text-[#8A7C8D] hover:bg-[#FBF5FA] hover:text-[#301B35]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className={`h-4.5 w-4.5 ${active ? "text-[#D978C7]" : ""}`} />
+                    {label}
+                  </span>
+                  {badge > 0 && (
+                    <span className="rounded-full bg-[#D978C7] px-2 py-0.5 text-[10px] font-bold text-white">
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <Link
+          href={user ? "/safety" : "/auth"}
+          onClick={(e) => handleNavClick(e, user ? "/safety" : "/auth")}
+          className="flex items-center gap-2 rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA] px-3.5 py-2.5 text-xs font-semibold text-[#301B35]"
+        >
+          <ShieldCheck className="h-4 w-4 text-[#36B982]" />
+          {user ? "Safety & Privacy" : "Sign In / Join"}
+        </Link>
+      </aside>
+
+      <main className="mx-auto w-full max-w-4xl flex-1 pb-20 md:pb-8">
+        {children}
+      </main>
+
+      <BottomNavigation />
+      <MatchCelebrationModal />
+
+      {pendingNavHref && activeLiveChat && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#301B35]/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl">
+            <div className="flex items-center gap-2.5 text-amber-600">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              <h3 className="text-base font-bold text-[#301B35]">
+                Leave live chat?
+              </h3>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[#8A7C8D]">
+              You haven&apos;t connected with{" "}
+              <span className="font-semibold text-[#301B35]">
+                {activeLiveChat.peerName}
+              </span>{" "}
+              yet. If you switch tabs now, you can lose this like/match and the
+              live chat will end.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                disabled={leavingChat}
+                onClick={() => setPendingNavHref(null)}
+                className="flex-1 rounded-full bg-[#D978C7] py-2.5 text-xs font-semibold text-white"
+              >
+                Stay in Chat
+              </button>
+              <button
+                type="button"
+                disabled={leavingChat}
+                onClick={() => void confirmLeaveLiveChat()}
+                className="flex-1 rounded-full border border-rose-200 bg-rose-50 py-2.5 text-xs font-semibold text-rose-600"
+              >
+                {leavingChat ? "Ending..." : "Leave & End Chat"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#301B35] px-4 py-2 text-xs font-medium whitespace-nowrap text-white shadow-lg md:bottom-6"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
