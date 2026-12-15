@@ -1,0 +1,14 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(4000),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  DATABASE_URL: z.string().min(1).optional(),
+  COOKIE_NAME: z.string().default("friendzy_session"),
+  SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  GOOGLE_CLIENT_ID: z.string().optional().default(""),
+});
+
+export const env = envSchema.parse(process.env);
