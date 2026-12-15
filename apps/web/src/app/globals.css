@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #FBF5FA;
+  --color-primary: #D978C7;
+  --color-primary-soft: #F4DFF0;
+  --color-lavender: #E8D7F0;
+  --color-ink: #301B35;
+  --color-muted: #8A7C8D;
+  --color-surface: #FFFFFF;
+  --color-verified: #36B982;
+  --font-sans: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: #FBF5FA;
+  color: #301B35;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #D978C7;
+  outline-offset: 2px;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
