@@ -11,21 +11,45 @@ import type {
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+const TOKEN_STORAGE_KEY = "frienly_session_token";
+
+export function getStoredSessionToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredSessionToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+  }
+}
 
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const token = getStoredSessionToken();
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
 
   const payload = await res.json().catch(() => ({}));
+  if (res.status === 401 && path === "/auth/me") {
+    setStoredSessionToken(null);
+  }
   if (!res.ok) {
     throw new Error(payload?.error?.message ?? "Request failed");
   }
@@ -35,7 +59,7 @@ export async function apiRequest<T>(
 export const frienlyApi = {
   auth: {
     config: () => apiRequest<{ googleEnabled: boolean }>("/auth/config"),
-    register: (input: {
+    register: async (input: {
       email: string;
       password: string;
       dob: string;
@@ -45,17 +69,29 @@ export const frienlyApi = {
       friendEnabled: boolean;
       datingEnabled: boolean;
       acceptTerms: true;
-    }) =>
-      apiRequest<{ user: AuthUser }>("/auth/register", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    login: (target: string, password: string) =>
-      apiRequest<{ user: AuthUser }>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ target, password }),
-      }),
-    google: (input: {
+    }) => {
+      const res = await apiRequest<{ user: AuthUser; sessionToken?: string }>(
+        "/auth/register",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        }
+      );
+      if (res.sessionToken) setStoredSessionToken(res.sessionToken);
+      return res;
+    },
+    login: async (target: string, password: string) => {
+      const res = await apiRequest<{ user: AuthUser; sessionToken?: string }>(
+        "/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ target, password }),
+        }
+      );
+      if (res.sessionToken) setStoredSessionToken(res.sessionToken);
+      return res;
+    },
+    google: async (input: {
       idToken: string;
       dob?: string;
       displayName?: string;
@@ -64,22 +100,35 @@ export const frienlyApi = {
       friendEnabled?: boolean;
       datingEnabled?: boolean;
       acceptTerms?: boolean;
-    }) =>
-      apiRequest<
+    }) => {
+      const res = await apiRequest<
         | {
             needsOnboarding: true;
             googleProfile: { email: string; name: string; picture: string };
           }
-        | { needsOnboarding: false; user: AuthUser }
+        | { needsOnboarding: false; user: AuthUser; sessionToken?: string }
       >("/auth/google", {
         method: "POST",
         body: JSON.stringify(input),
-      }),
+      });
+      if (!res.needsOnboarding && res.sessionToken) {
+        setStoredSessionToken(res.sessionToken);
+      }
+      return res;
+    },
     me: () =>
       apiRequest<{ user: AuthUser; notifications?: NotificationItem[] }>(
         "/auth/me"
       ),
-    logout: () => apiRequest<{ loggedOut: boolean }>("/auth/logout", { method: "POST" }),
+    logout: async () => {
+      try {
+        return await apiRequest<{ loggedOut: boolean }>("/auth/logout", {
+          method: "POST",
+        });
+      } finally {
+        setStoredSessionToken(null);
+      }
+    },
     changePassword: (input: { currentPassword?: string; newPassword: string }) =>
       apiRequest<{ updated: boolean }>("/auth/change-password", {
         method: "POST",
@@ -128,7 +177,13 @@ export const frienlyApi = {
         method: "PUT",
         body: JSON.stringify({ avatarId }),
       }),
-    deleteMe: () => apiRequest("/profiles/me", { method: "DELETE" }),
+    deleteMe: async () => {
+      try {
+        return await apiRequest("/profiles/me", { method: "DELETE" });
+      } finally {
+        setStoredSessionToken(null);
+      }
+    },
   },
   discover: {
     smartMatch: (mode: "friend" | "dating", params = "") =>

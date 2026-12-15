@@ -114,7 +114,11 @@ export function attachChatSocket(httpServer: HttpServer) {
     try {
       const rawCookie = socket.handshake.headers.cookie ?? "";
       const parsed = parseCookie(rawCookie);
-      const token = parsed[env.COOKIE_NAME];
+      const authToken =
+        typeof socket.handshake.auth?.token === "string"
+          ? socket.handshake.auth.token
+          : undefined;
+      const token = parsed[env.COOKIE_NAME] ?? authToken;
       if (!token) {
         next(new Error("UNAUTHORIZED"));
         return;

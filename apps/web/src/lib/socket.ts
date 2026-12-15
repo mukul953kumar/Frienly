@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import { getStoredSessionToken } from "./api";
 
 const SOCKET_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1"
@@ -11,6 +12,9 @@ export function getChatSocket() {
     socketInstance = io(SOCKET_URL, {
       withCredentials: true,
       autoConnect: false,
+      auth: (cb) => {
+        cb({ token: getStoredSessionToken() });
+      },
     });
   }
   return socketInstance;

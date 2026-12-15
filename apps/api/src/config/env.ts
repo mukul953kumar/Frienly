@@ -14,11 +14,14 @@ const envSchema = z.object({
 export const env = envSchema.parse(process.env);
 
 export function getSessionCookieOptions() {
-  const isProd = env.NODE_ENV === "production";
+  const isCrossSiteHttps =
+    env.NODE_ENV === "production" ||
+    Boolean(process.env.RENDER) ||
+    env.CORS_ORIGIN.includes("https://");
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: (isProd ? "none" : "lax") as "none" | "lax",
+    secure: isCrossSiteHttps,
+    sameSite: (isCrossSiteHttps ? "none" : "lax") as "none" | "lax",
     path: "/",
   };
 }

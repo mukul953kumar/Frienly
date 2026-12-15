@@ -176,7 +176,10 @@ export default function AuthPage() {
         selectedInterests.includes(i.slug)
       );
       if (chosen.length > 0) {
-        await frienlyApi.profiles.updateInterests(chosen);
+        try {
+          await frienlyApi.profiles.updateInterests(chosen);
+        } catch {
+        }
       }
 
       await refreshUser();

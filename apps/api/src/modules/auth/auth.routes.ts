@@ -5,6 +5,7 @@ import { prisma } from "../../lib/prisma";
 import { disconnectUserSockets } from "../../sockets/chat";
 import { extractAvatarId } from "../../utils/avatars";
 import {
+  extractSessionToken,
   invalidateSessionTokenCache,
   invalidateUserSessionCache,
   requireAuth,
@@ -59,7 +60,11 @@ authRouter.post("/google", authStrictLimiter, validateBody(googleAuthSchema), as
     return;
   }
   setSessionCookie(res, result.session.rawToken, result.session.expiresAt);
-  res.json({ needsOnboarding: false, user: result.user });
+  res.json({
+    needsOnboarding: false,
+    user: result.user,
+    sessionToken: result.session.rawToken,
+  });
 });
 
 authRouter.post("/send-otp", authStrictLimiter, validateBody(sendOtpSchema), async (req, res) => {
@@ -78,7 +83,7 @@ authRouter.post("/register", authStrictLimiter, validateBody(registerSchema), as
     ipAddress: req.ip,
   });
   setSessionCookie(res, session.rawToken, session.expiresAt);
-  res.status(201).json({ user });
+  res.status(201).json({ user, sessionToken: session.rawToken });
 });
 
 authRouter.post("/login", authStrictLimiter, validateBody(loginSchema), async (req, res) => {
@@ -87,12 +92,12 @@ authRouter.post("/login", authStrictLimiter, validateBody(loginSchema), async (r
     ipAddress: req.ip,
   });
   setSessionCookie(res, session.rawToken, session.expiresAt);
-  res.json({ user });
+  res.json({ user, sessionToken: session.rawToken });
 });
 
 authRouter.post("/logout", requireAuth, async (req: AuthenticatedRequest, res) => {
-  const token = req.cookies?.[env.COOKIE_NAME];
-  if (typeof token === "string") {
+  const token = extractSessionToken(req);
+  if (token) {
     invalidateSessionTokenCache(token);
   }
   if (req.auth) {

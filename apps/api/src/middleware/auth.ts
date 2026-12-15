@@ -36,13 +36,26 @@ export function invalidateSessionTokenCache(rawToken: string) {
   sessionCache.delete(sha256(rawToken));
 }
 
+export function extractSessionToken(req: Request): string | null {
+  const cookieToken = req.cookies?.[env.COOKIE_NAME];
+  if (typeof cookieToken === "string" && cookieToken) {
+    return cookieToken;
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  return null;
+}
+
 export async function requireAuth(
   req: AuthenticatedRequest,
   _res: Response,
   next: NextFunction
 ) {
-  const token = req.cookies?.[env.COOKIE_NAME];
-  if (!token || typeof token !== "string") {
+  const token = extractSessionToken(req);
+  if (!token) {
     throw new AppError(401, "UNAUTHORIZED", "Authentication required");
   }
 

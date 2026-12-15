@@ -29,6 +29,7 @@ export function createApp(getIo: () => SocketServer | null = () => null) {
     cors({
       origin: allowedOrigins,
       credentials: true,
+      allowedHeaders: ["Content-Type", "Authorization"],
     })
   );
   app.use((req, res, next) => {
