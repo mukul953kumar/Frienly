@@ -16,7 +16,7 @@ io = attachChatSocket(httpServer);
 let cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
 httpServer.listen(env.PORT, () => {
-  console.info(`friendzy-api listening on http://localhost:${env.PORT}`);
+  console.info(`frienly-api listening on http://localhost:${env.PORT}`);
   void prisma
     .$connect()
     .then(() => cleanupOrphanConversations())

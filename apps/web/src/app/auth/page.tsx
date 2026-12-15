@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FrienlyLogo, InterestChip, ModeSwitcher } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { INTEREST_OPTIONS } from "@/lib/constants";
 
@@ -75,7 +75,7 @@ export default function AuthPage() {
           setError(null);
           setSubmitting(true);
           try {
-            const res = await friendzyApi.auth.google({
+            const res = await frienlyApi.auth.google({
               idToken: response.credential,
             });
             if (res.needsOnboarding) {
@@ -114,7 +114,7 @@ export default function AuthPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await friendzyApi.auth.login(email, password);
+      await frienlyApi.auth.login(email, password);
       await refreshUser();
       showToast("Welcome back");
       router.push("/");
@@ -146,7 +146,7 @@ export default function AuthPage() {
     setSubmitting(true);
     try {
       if (googleIdToken) {
-        const res = await friendzyApi.auth.google({
+        const res = await frienlyApi.auth.google({
           idToken: googleIdToken,
           dob,
           displayName,
@@ -160,7 +160,7 @@ export default function AuthPage() {
           return;
         }
       } else {
-        await friendzyApi.auth.register({
+        await frienlyApi.auth.register({
           email,
           password,
           dob,
@@ -176,7 +176,7 @@ export default function AuthPage() {
         selectedInterests.includes(i.slug)
       );
       if (chosen.length > 0) {
-        await friendzyApi.profiles.updateInterests(chosen);
+        await frienlyApi.profiles.updateInterests(chosen);
       }
 
       await refreshUser();

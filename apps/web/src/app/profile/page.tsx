@@ -18,7 +18,7 @@ import {
   LoadingSkeleton,
   VerifiedBadge,
 } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { CARTOON_AVATARS, resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR, INTEREST_OPTIONS } from "@/lib/constants";
@@ -305,7 +305,7 @@ export default function ProfilePage() {
                         onClick={async () => {
                           setSelectedAvatarId(item.id);
                           try {
-                            await friendzyApi.profiles.setAvatar(item.id);
+                            await frienlyApi.profiles.setAvatar(item.id);
                             void refreshUser(true);
                             showToast(`Character set: ${item.label}`);
                           } catch (err) {
@@ -357,7 +357,7 @@ export default function ProfilePage() {
                     return;
                   }
                   setFriendEnabled(next);
-                  void friendzyApi.profiles
+                  void frienlyApi.profiles
                     .updateModes({ friendEnabled: next, datingEnabled })
                     .then(() => refreshUser(true));
                 }}
@@ -381,7 +381,7 @@ export default function ProfilePage() {
                     return;
                   }
                   setDatingEnabled(next);
-                  void friendzyApi.profiles
+                  void frienlyApi.profiles
                     .updateModes({ friendEnabled, datingEnabled: next })
                     .then(() => refreshUser(true));
                 }}
@@ -556,18 +556,18 @@ export default function ProfilePage() {
                   }
 
                   await Promise.all([
-                    friendzyApi.profiles.updateMe({
+                    frienlyApi.profiles.updateMe({
                       bio,
                       city,
                       area,
                       ...(nameChanged ? { displayName: displayName.trim() } : {}),
                       ...(dobChanged ? { dob: dobInput } : {}),
                     }),
-                    friendzyApi.profiles.updatePreferences({
+                    frienlyApi.profiles.updatePreferences({
                       friendInterestedIn: [friendInterestedIn],
                       datingInterestedIn: [datingInterestedIn],
                     }),
-                    friendzyApi.profiles.updateInterests(chosen),
+                    frienlyApi.profiles.updateInterests(chosen),
                   ]);
                   await refreshUser(true);
                   showToast("Profile saved");
@@ -618,7 +618,7 @@ export default function ProfilePage() {
                 onChange={async (e) => {
                   const paused = e.target.checked;
                   setIsPaused(paused);
-                  await friendzyApi.profiles.updateMe({ isPaused: paused });
+                  await frienlyApi.profiles.updateMe({ isPaused: paused });
                   showToast(paused ? "Profile paused" : "Profile active");
                 }}
                 className="h-4 w-4 accent-[#D978C7]"
@@ -664,7 +664,7 @@ export default function ProfilePage() {
                 }
                 setPwSaving(true);
                 try {
-                  await friendzyApi.auth.changePassword({
+                  await frienlyApi.auth.changePassword({
                     ...(currentPassword ? { currentPassword } : {}),
                     newPassword,
                   });
@@ -734,7 +734,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await friendzyApi.profiles.deleteMe();
+                  await frienlyApi.profiles.deleteMe();
                   setDeleteConfirm(false);
                   await refreshUser();
                   router.push("/auth");

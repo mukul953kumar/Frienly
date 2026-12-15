@@ -2,7 +2,7 @@ Product Requirements Document (PRD)
 Project: Fair Social Connection Platform
 Product specification
 
-FRIENDZY
+FRIENLY
 Friendship • Dating • Genuine People • Nearby Discovery
 
 
@@ -1062,7 +1062,7 @@ Use this prompt when starting UI development in Claude Code, Cursor, Windsurf or
 Project: Fair Social Connection Platform
 You are a senior UI/UX designer and frontend architect.
 
-Build a premium, production-quality, mobile-first social connection platform called FRIENDZY.
+Build a premium, production-quality, mobile-first social connection platform called FRIENLY.
 Primary Design Reference
 Use the attached reference image as the primary visual direction.
 

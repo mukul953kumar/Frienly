@@ -32,7 +32,7 @@ export async function apiRequest<T>(
   return payload as T;
 }
 
-export const friendzyApi = {
+export const frienlyApi = {
   auth: {
     config: () => apiRequest<{ googleEnabled: boolean }>("/auth/config"),
     register: (input: {

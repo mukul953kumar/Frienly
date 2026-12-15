@@ -1,4 +1,4 @@
-# Friendzy
+# Frienly
 
 Fair, mobile-first social connection and dating platform with strictly separated **Friend Mode** and **Dating Mode**, approximate location privacy, and zero gender-based paywalls.
 
@@ -18,9 +18,9 @@ Fair, mobile-first social connection and dating platform with strictly separated
    - Copy `apps/web/.env.example` to `apps/web/.env.local`
 3. Push schema & seed initial interests/admin:
    ```bash
-   npm --workspace=@friendzy/api run prisma:generate
-   npm --workspace=@friendzy/api run prisma:push
-   npm --workspace=@friendzy/api run prisma:seed
+   npm --workspace=@frienly/api run prisma:generate
+   npm --workspace=@frienly/api run prisma:push
+   npm --workspace=@frienly/api run prisma:seed
    ```
 4. Run development servers:
    ```bash
@@ -30,7 +30,7 @@ Fair, mobile-first social connection and dating platform with strictly separated
 
 ## Verification
 
-- Backend unit & API tests: `npm --workspace=@friendzy/api run test`
+- Backend unit & API tests: `npm --workspace=@frienly/api run test`
 - Workspace TypeScript check: `npm run typecheck`
 - Production builds: `npm run build`
 

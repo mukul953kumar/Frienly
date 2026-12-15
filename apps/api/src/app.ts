@@ -47,7 +47,7 @@ export function createApp(getIo: () => SocketServer | null = () => null) {
   app.use(cookieParser());
 
   app.get("/health", (_req, res) => {
-    res.json({ ok: true, service: "friendzy-api" });
+    res.json({ ok: true, service: "frienly-api" });
   });
 
   const apiLimiter = rateLimit({

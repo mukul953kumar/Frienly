@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { getChatSocket } from "@/lib/socket";
 import type {
   AppMode,
@@ -106,7 +106,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refreshNotifications = useCallback(async () => {
     try {
-      const res = await friendzyApi.notifications.list();
+      const res = await frienlyApi.notifications.list();
       setNotifications(res.notifications);
     } catch {
       setNotifications([]);
@@ -115,7 +115,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refreshMatches = useCallback(async () => {
     try {
-      const overview = await friendzyApi.dating.overview();
+      const overview = await frienlyApi.dating.overview();
       const friendItems: MatchConnection[] = overview.friends.map((f) => ({
         connectionId: f.friendshipId,
         conversationId: f.conversationId,
@@ -144,7 +144,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refreshChats = useCallback(async () => {
     try {
-      const res = await friendzyApi.chats.list();
+      const res = await frienlyApi.chats.list();
       setConversations(res.conversations);
       setChatsLoaded(true);
     } catch {
@@ -171,7 +171,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setAuthLoading(true);
       }
       try {
-        const res = await friendzyApi.auth.me();
+        const res = await frienlyApi.auth.me();
         hasUserRef.current = true;
         setUser(res.user);
         if (res.user.modes) {
@@ -228,7 +228,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     try {
-      await friendzyApi.auth.logout();
+      await frienlyApi.auth.logout();
     } finally {
       hasUserRef.current = false;
       setUser(null);
@@ -248,7 +248,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   async function markNotificationsRead() {
     try {
-      await friendzyApi.notifications.readAll();
+      await frienlyApi.notifications.readAll();
       setNotifications((prev) =>
         prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() }))
       );

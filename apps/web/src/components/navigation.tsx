@@ -14,7 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setLeavingChat(true);
     try {
       if (activeLiveChat) {
-        await friendzyApi.chats
+        await frienlyApi.chats
           .endLiveChat(activeLiveChat.conversationId)
           .catch(() => {});
       }

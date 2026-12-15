@@ -34,7 +34,7 @@ import {
   ModeSwitcher,
   VerifiedBadge,
 } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
@@ -116,7 +116,7 @@ export default function SmartMatchHomePage() {
   function readStoredSkips(uid: string | undefined, targetMode: "friend" | "dating") {
     if (typeof window === "undefined" || !uid) return [] as string[];
     try {
-      const raw = window.sessionStorage.getItem(`friendzy_skip_${uid}_${targetMode}`);
+      const raw = window.sessionStorage.getItem(`frienly_skip_${uid}_${targetMode}`);
       const parsed = raw ? (JSON.parse(raw) as unknown) : [];
       return Array.isArray(parsed)
         ? parsed.filter((id): id is string => typeof id === "string").slice(-50)
@@ -137,7 +137,7 @@ export default function SmartMatchHomePage() {
     if (typeof window !== "undefined" && user?.id) {
       try {
         window.sessionStorage.setItem(
-          `friendzy_skip_${user.id}_${targetMode}`,
+          `frienly_skip_${user.id}_${targetMode}`,
           JSON.stringify(next)
         );
       } catch {
@@ -150,7 +150,7 @@ export default function SmartMatchHomePage() {
     setExcludedIds([]);
     if (typeof window !== "undefined" && user?.id) {
       try {
-        window.sessionStorage.removeItem(`friendzy_skip_${user.id}_${mode}`);
+        window.sessionStorage.removeItem(`frienly_skip_${user.id}_${mode}`);
       } catch {
       }
     }
@@ -211,7 +211,7 @@ export default function SmartMatchHomePage() {
         ...(nextExclude.length > 0 ? { exclude: nextExclude.join(",") } : {}),
       }).toString();
 
-      const res = await friendzyApi.discover.smartMatch(mode, qs);
+      const res = await frienlyApi.discover.smartMatch(mode, qs);
       if (liveResolvedRef.current) return;
       if (!res.pick) {
         const atMaxRange =
@@ -345,7 +345,7 @@ export default function SmartMatchHomePage() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          await friendzyApi.discover.updateLocation({
+          await frienlyApi.discover.updateLocation({
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
             city: user?.profile?.city ?? "",
@@ -382,7 +382,7 @@ export default function SmartMatchHomePage() {
   function applyAndPersistFilters(next: DiscoveryFilters) {
     setFilters(next);
     if (user) {
-      void friendzyApi.profiles
+      void frienlyApi.profiles
         .updatePreferences({
           ageMin: next.ageMin,
           ageMax: next.ageMax,
@@ -403,14 +403,14 @@ export default function SmartMatchHomePage() {
     try {
       if (mode === "friend") {
         if (matchPick.incomingRequestId) {
-          await friendzyApi.friends.respond(matchPick.incomingRequestId, "ACCEPT");
+          await frienlyApi.friends.respond(matchPick.incomingRequestId, "ACCEPT");
           showToast(`Connected with ${matchPick.displayName}!`);
         } else {
-          await friendzyApi.friends.sendRequest(matchPick.id);
+          await frienlyApi.friends.sendRequest(matchPick.id);
           showToast(`Friend request sent to ${matchPick.displayName}`);
         }
       } else {
-        const res = await friendzyApi.dating.likeOrPass(matchPick.id, false);
+        const res = await frienlyApi.dating.likeOrPass(matchPick.id, false);
         if (res.matched) {
           setCelebrationMatch({
             name: matchPick.displayName,
@@ -445,7 +445,7 @@ export default function SmartMatchHomePage() {
     setBusyAction(true);
     try {
       if (mode === "dating") {
-        await friendzyApi.dating.likeOrPass(matchPick.id, true);
+        await frienlyApi.dating.likeOrPass(matchPick.id, true);
       }
       const nextEx = rememberSkippedId(matchPick.id);
       startSmartMatch(nextEx);
@@ -692,7 +692,7 @@ export default function SmartMatchHomePage() {
             description="Enable this mode on your profile to get Smart Matches here."
             actionLabel={`Enable ${mode === "friend" ? "Make Friends" : "Find a Date"}`}
             onAction={async () => {
-              await friendzyApi.profiles.updateModes({
+              await frienlyApi.profiles.updateModes({
                 friendEnabled:
                   mode === "friend" ? true : Boolean(user.modes?.friendEnabled),
                 datingEnabled:
@@ -1053,7 +1053,7 @@ export default function SmartMatchHomePage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await friendzyApi.safety.report(matchPick.id, "Safety review");
+                      await frienlyApi.safety.report(matchPick.id, "Safety review");
                       showToast("Report submitted");
                     }}
                     className="inline-flex min-h-[36px] items-center gap-1.5 hover:text-[#301B35]"
@@ -1064,7 +1064,7 @@ export default function SmartMatchHomePage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await friendzyApi.safety.block(matchPick.id);
+                      await frienlyApi.safety.block(matchPick.id);
                       showToast(`${matchPick.displayName} blocked`);
                       rememberSkippedId(matchPick.id);
                       setPhase("idle");

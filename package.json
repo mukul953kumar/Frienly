@@ -1,14 +1,14 @@
 {
-  "name": "friendzy",
+  "name": "frienly",
   "private": true,
   "workspaces": [
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm --workspace=@friendzy/web run dev",
-    "dev:web": "npm --workspace=@friendzy/web run dev",
-    "dev:api": "npm --workspace=@friendzy/api run dev",
-    "build": "npm --workspace=@friendzy/web run build && npm --workspace=@friendzy/api run build",
-    "typecheck": "npm --workspace=@friendzy/web run typecheck && npm --workspace=@friendzy/api run typecheck"
+    "dev": "npm --workspace=@frienly/web run dev",
+    "dev:web": "npm --workspace=@frienly/web run dev",
+    "dev:api": "npm --workspace=@frienly/api run dev",
+    "build": "npm --workspace=@frienly/web run build && npm --workspace=@frienly/api run build",
+    "typecheck": "npm --workspace=@frienly/web run typecheck && npm --workspace=@frienly/api run typecheck"
   }
 }

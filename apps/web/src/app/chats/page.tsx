@@ -23,7 +23,7 @@ import {
   LoadingSkeleton,
   VerifiedBadge,
 } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
@@ -110,7 +110,7 @@ function ChatsContent() {
       const hasCached = Boolean(messagesCacheRef.current[threadId]);
       if (!hasCached) setLoadingMessages(true);
       try {
-        const res = await friendzyApi.chats.messages(threadId);
+        const res = await frienlyApi.chats.messages(threadId);
         if (res.conversation) {
           setLiveThread(res.conversation);
         }
@@ -120,7 +120,7 @@ function ChatsContent() {
           [threadId]: res.nextCursor ?? null,
         }));
         setConnectionState(res.connection);
-        void friendzyApi.chats.markRead(threadId);
+        void frienlyApi.chats.markRead(threadId);
       } catch {
         setLiveThread(null);
         setActiveId(null);
@@ -149,7 +149,7 @@ function ChatsContent() {
           prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
         );
         if (msg.senderId !== user.id) {
-          void friendzyApi.chats.markRead(activeId);
+          void frienlyApi.chats.markRead(activeId);
           if (typeof document !== "undefined" && document.hidden) {
             playMatchChime();
             flashTabNotice("New message on Frienly");
@@ -376,7 +376,7 @@ function ChatsContent() {
     if (!activeId || !nextCursor || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const res = await friendzyApi.chats.messages(activeId, nextCursor);
+      const res = await frienlyApi.chats.messages(activeId, nextCursor);
       skipAutoScrollRef.current = true;
       setMessagesForThread(activeId, (prev) => {
         const seen = new Set(prev.map((m) => m.id));
@@ -415,7 +415,7 @@ function ChatsContent() {
     setEndingChat(true);
     const target = override ?? endConfirmTarget;
     try {
-      await friendzyApi.chats.endLiveChat(activeThread.id).catch(() => {});
+      await frienlyApi.chats.endLiveChat(activeThread.id).catch(() => {});
       setActiveLiveChat(null);
       setLiveThread(null);
       setEndedByPeer(false);
@@ -448,7 +448,7 @@ function ChatsContent() {
     if (!activeThread || reqBusy || endedByPeer) return;
     setReqBusy(true);
     try {
-      const res = await friendzyApi.chats.connectionAction(
+      const res = await frienlyApi.chats.connectionAction(
         activeThread.id,
         action
       );
@@ -524,7 +524,7 @@ function ChatsContent() {
     }
 
     try {
-      const res = await friendzyApi.chats.send(activeThread.id, text);
+      const res = await frienlyApi.chats.send(activeThread.id, text);
       setMessagesForThread(activeThread.id, (prev) =>
         prev.map((m) => (m.id === tempId ? res.message : m))
       );
@@ -719,7 +719,7 @@ function ChatsContent() {
                     type="button"
                     aria-label="Report conversation"
                     onClick={async () => {
-                      await friendzyApi.safety.report(
+                      await frienlyApi.safety.report(
                         activeThread.peer.id,
                         "Chat safety report"
                       );
@@ -740,7 +740,7 @@ function ChatsContent() {
                       setActiveLiveChat(null);
                       setActiveId(null);
                       showToast("User blocked");
-                      await friendzyApi.safety.block(activeThread.peer.id);
+                      await frienlyApi.safety.block(activeThread.peer.id);
                     }}
                     className="rounded-full p-2 text-rose-500 hover:bg-rose-50"
                   >

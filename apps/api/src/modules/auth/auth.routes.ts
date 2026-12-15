@@ -1,6 +1,6 @@
 import { Router, type Response } from "express";
 import rateLimit from "express-rate-limit";
-import { env } from "../../config/env";
+import { env, getSessionCookieOptions } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { disconnectUserSockets } from "../../sockets/chat";
 import { extractAvatarId } from "../../utils/avatars";
@@ -40,11 +40,8 @@ const authStrictLimiter = rateLimit({
 
 function setSessionCookie(res: Response, token: string, expiresAt: Date) {
   res.cookie(env.COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    ...getSessionCookieOptions(),
     expires: expiresAt,
-    path: "/",
   });
 }
 
@@ -102,7 +99,7 @@ authRouter.post("/logout", requireAuth, async (req: AuthenticatedRequest, res) =
     disconnectUserSockets(req.auth.userId, req.auth.sessionId);
     await revokeSession(req.auth.sessionId);
   }
-  res.clearCookie(env.COOKIE_NAME, { path: "/" });
+  res.clearCookie(env.COOKIE_NAME, getSessionCookieOptions());
   res.json({ loggedOut: true });
 });
 

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 
 export function LiveSelfieModal({
@@ -113,7 +113,7 @@ export function LiveSelfieModal({
     setAnalyzing(true);
     setError(null);
     try {
-      const res = await friendzyApi.verification.submitSelfie(dataUrl);
+      const res = await frienlyApi.verification.submitSelfie(dataUrl);
       setResult({
         gender: res.detectedGender,
         confidence: res.confidence,

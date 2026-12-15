@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { TopHeader } from "@/components/navigation";
 import { EmptyState } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 
 interface AdminStats {
   totalUsers: number;
@@ -75,11 +75,11 @@ export default function AdminPage() {
     setError(null);
     try {
       const [s, r, v, u, l] = await Promise.all([
-        friendzyApi.admin.stats(),
-        friendzyApi.admin.reports(),
-        friendzyApi.admin.verifications(),
-        friendzyApi.admin.users(search),
-        friendzyApi.admin.auditLogs(),
+        frienlyApi.admin.stats(),
+        frienlyApi.admin.reports(),
+        frienlyApi.admin.verifications(),
+        frienlyApi.admin.users(search),
+        frienlyApi.admin.auditLogs(),
       ]);
       setStats(s.stats);
       setReports(r.reports as AdminReport[]);
@@ -189,7 +189,7 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await friendzyApi.admin.reviewReport(report.id, "DISMISSED");
+                        await frienlyApi.admin.reviewReport(report.id, "DISMISSED");
                         void loadDashboard();
                       }}
                       className="rounded-full border border-[#E8D7F0] px-3.5 py-1.5 text-xs font-semibold text-[#301B35]"
@@ -199,8 +199,8 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await friendzyApi.admin.reviewReport(report.id, "REVIEWED");
-                        await friendzyApi.admin.updateUserStatus(
+                        await frienlyApi.admin.reviewReport(report.id, "REVIEWED");
+                        await frienlyApi.admin.updateUserStatus(
                           report.targetUser.id,
                           "SUSPENDED",
                           report.reason
@@ -245,7 +245,7 @@ export default function AdminPage() {
                       type="button"
                       aria-label="Reject verification"
                       onClick={async () => {
-                        await friendzyApi.admin.reviewVerification(
+                        await frienlyApi.admin.reviewVerification(
                           item.userId,
                           "REJECTED"
                         );
@@ -259,7 +259,7 @@ export default function AdminPage() {
                       type="button"
                       aria-label="Approve verification"
                       onClick={async () => {
-                        await friendzyApi.admin.reviewVerification(
+                        await frienlyApi.admin.reviewVerification(
                           item.userId,
                           "APPROVED"
                         );
@@ -347,7 +347,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await friendzyApi.admin.updateUserStatus(
+                            await frienlyApi.admin.updateUserStatus(
                               u.id,
                               "ACTIVE",
                               "Restored by moderator"
@@ -363,7 +363,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await friendzyApi.admin.updateUserStatus(
+                            await frienlyApi.admin.updateUserStatus(
                               u.id,
                               "SUSPENDED",
                               "Suspended via admin console"
@@ -379,7 +379,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await friendzyApi.admin.updateUserStatus(
+                            await frienlyApi.admin.updateUserStatus(
                               u.id,
                               "BANNED",
                               "Banned via admin console"

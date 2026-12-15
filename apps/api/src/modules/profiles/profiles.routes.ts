@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { env } from "../../config/env";
+import { env, getSessionCookieOptions } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import {
   invalidateUserSessionCache,
@@ -310,7 +310,7 @@ profilesRouter.delete("/me", async (req: AuthenticatedRequest, res) => {
       data: { revokedAt: new Date() },
     }),
   ]);
-  res.clearCookie(env.COOKIE_NAME, { path: "/" });
+  res.clearCookie(env.COOKIE_NAME, getSessionCookieOptions());
   res.json({ deleted: true });
 });
 

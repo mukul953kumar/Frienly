@@ -11,7 +11,7 @@ import {
   LoadingSkeleton,
   VerifiedBadge,
 } from "@/components/ui-primitives";
-import { friendzyApi } from "@/lib/api";
+import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
@@ -261,7 +261,7 @@ export default function MatchesPage() {
                       );
                       showToast("Request declined");
                       try {
-                        await friendzyApi.friends.respond(req.id, "REJECT");
+                        await frienlyApi.friends.respond(req.id, "REJECT");
                       } catch {
                         setIncomingRequests(snapshot);
                         showToast("Could not decline request");
@@ -281,7 +281,7 @@ export default function MatchesPage() {
                       );
                       showToast("Friend connected!");
                       try {
-                        await friendzyApi.friends.respond(req.id, "ACCEPT");
+                        await frienlyApi.friends.respond(req.id, "ACCEPT");
                         void refreshMatches();
                         void refreshChats();
                       } catch {
@@ -337,9 +337,9 @@ export default function MatchesPage() {
                   showToast("Connection removed");
                   try {
                     if (item.mode === "dating") {
-                      await friendzyApi.dating.unmatch(item.connectionId);
+                      await frienlyApi.dating.unmatch(item.connectionId);
                     } else {
-                      await friendzyApi.friends.disconnect(item.connectionId);
+                      await frienlyApi.friends.disconnect(item.connectionId);
                     }
                     void refreshChats();
                   } catch {

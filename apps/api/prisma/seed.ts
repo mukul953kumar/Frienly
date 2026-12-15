@@ -23,7 +23,7 @@ async function main() {
     });
   }
 
-  const adminEmail = "admin@friendzy.local";
+  const adminEmail = "admin@frienly.local";
   const existingAdmin = await prisma.user.findUnique({
     where: { email: adminEmail },
   });
