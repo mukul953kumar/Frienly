@@ -1,0 +1,459 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import { FrienlyLogo, InterestChip, ModeSwitcher } from "@/components/ui-primitives";
+import { friendzyApi } from "@/lib/api";
+import { useAppState } from "@/lib/app-state";
+import { INTEREST_OPTIONS } from "@/lib/constants";
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (res: { credential: string }) => void;
+          }) => void;
+          renderButton: (
+            el: HTMLElement,
+            options: { theme: string; size: string; shape: string; width: number }
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+function calculateAge(dob: string) {
+  const birth = new Date(dob);
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  const m = now.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age;
+}
+
+export default function AuthPage() {
+  const router = useRouter();
+  const { mode, setMode, refreshUser, showToast } = useAppState();
+  const [authTab, setAuthTab] = useState<"login" | "register">("login");
+  const [googleClientId] = useState(
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""
+  );
+  const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [dob, setDob] = useState("2000-01-01");
+  const [interestedIn, setInterestedIn] = useState("Auto");
+  const [friendEnabled, setFriendEnabled] = useState(true);
+  const [datingEnabled, setDatingEnabled] = useState(true);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([
+    "music",
+    "coffee",
+  ]);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!googleClientId) return;
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => {
+      const target = document.getElementById("google-signin-btn");
+      if (!target || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response) => {
+          setError(null);
+          setSubmitting(true);
+          try {
+            const res = await friendzyApi.auth.google({
+              idToken: response.credential,
+            });
+            if (res.needsOnboarding) {
+              setGoogleIdToken(response.credential);
+              setEmail(res.googleProfile.email);
+              setDisplayName(res.googleProfile.name);
+              setAuthTab("register");
+              showToast("Complete 18+ age & preferences to finish Google sign-up");
+            } else {
+              await refreshUser();
+              showToast("Signed in with Google");
+              router.push("/");
+            }
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Google sign-in failed");
+          } finally {
+            setSubmitting(false);
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(target, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        width: 320,
+      });
+    };
+    document.body.appendChild(script);
+    return () => {
+      script.remove();
+    };
+  }, [googleClientId, refreshUser, router, showToast]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await friendzyApi.auth.login(email, password);
+      await refreshUser();
+      showToast("Welcome back");
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    const age = calculateAge(dob);
+    if (Number.isNaN(age) || age < 18) {
+      setError("You must be 18 or older to join Frienly.");
+      return;
+    }
+    if (!acceptedTerms) {
+      setError("Please accept the Terms of Service and Privacy Policy.");
+      return;
+    }
+    if (!friendEnabled && !datingEnabled) {
+      setError("Enable at least Friend Mode or Dating Mode.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (googleIdToken) {
+        const res = await friendzyApi.auth.google({
+          idToken: googleIdToken,
+          dob,
+          displayName,
+          ...(interestedIn !== "Auto" ? { interestedIn: [interestedIn] } : {}),
+          friendEnabled,
+          datingEnabled,
+          acceptTerms: true,
+        });
+        if (res.needsOnboarding) {
+          setError("Please fill all required fields.");
+          return;
+        }
+      } else {
+        await friendzyApi.auth.register({
+          email,
+          password,
+          dob,
+          displayName,
+          ...(interestedIn !== "Auto" ? { interestedIn: [interestedIn] } : {}),
+          friendEnabled,
+          datingEnabled,
+          acceptTerms: true,
+        });
+      }
+
+      const chosen = INTEREST_OPTIONS.filter((i) =>
+        selectedInterests.includes(i.slug)
+      );
+      if (chosen.length > 0) {
+        await friendzyApi.profiles.updateInterests(chosen);
+      }
+
+      await refreshUser();
+      showToast("Account created");
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-between px-5 py-8">
+      <div>
+        <div className="flex items-center justify-between">
+          <FrienlyLogo size="lg" />
+          <span className="rounded-full bg-[#F4DFF0] px-3 py-1 text-xs font-semibold text-[#D978C7]">
+            18+ Fair Platform
+          </span>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 rounded-full bg-[#F4DFF0] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthTab("login");
+              setGoogleIdToken(null);
+              setError(null);
+            }}
+            className={`rounded-full py-2 text-xs font-semibold transition ${
+              authTab === "login"
+                ? "bg-white text-[#301B35] shadow-xs"
+                : "text-[#8A7C8D]"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthTab("register");
+              setError(null);
+            }}
+            className={`rounded-full py-2 text-xs font-semibold transition ${
+              authTab === "register"
+                ? "bg-white text-[#301B35] shadow-xs"
+                : "text-[#8A7C8D]"
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
+
+        {googleClientId && !googleIdToken && (
+          <div className="mt-4 flex flex-col items-center">
+            <div id="google-signin-btn" />
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+            {error}
+          </div>
+        )}
+
+        {authTab === "login" ? (
+          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="login-email" className="text-xs font-semibold text-[#301B35]">
+                Email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="login-pass" className="text-xs font-semibold text-[#301B35]">
+                Password
+              </label>
+              <input
+                id="login-pass"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {submitting ? "Signing in..." : "Sign In"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
+            <div>
+              <label htmlFor="reg-name" className="text-xs font-semibold text-[#301B35]">
+                Display Name
+              </label>
+              <input
+                id="reg-name"
+                type="text"
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Your first name"
+                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+              />
+            </div>
+
+            {!googleIdToken && (
+              <>
+                <div>
+                  <label htmlFor="reg-email" className="text-xs font-semibold text-[#301B35]">
+                    Email
+                  </label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reg-pass" className="text-xs font-semibold text-[#301B35]">
+                    Password (min 8 characters)
+                  </label>
+                  <input
+                    id="reg-pass"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Create a strong password"
+                    className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label htmlFor="reg-dob" className="text-xs font-semibold text-[#301B35]">
+                Date of Birth (18+ required)
+              </label>
+              <input
+                id="reg-dob"
+                type="date"
+                required
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="interested" className="text-xs font-semibold text-[#301B35]">
+                Dating Interested In
+              </label>
+              <select
+                id="interested"
+                value={interestedIn}
+                onChange={(e) => setInterestedIn(e.target.value)}
+                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-3 py-2.5 text-sm text-[#301B35]"
+              >
+                <option value="Auto">Opposite Gender (Auto after Selfie)</option>
+                <option value="Women">Women</option>
+                <option value="Men">Men</option>
+                <option value="Everyone">Everyone</option>
+              </select>
+              <p className="mt-1.5 text-[11px] text-[#8A7C8D]">
+                Your gender will be verified automatically via AI live selfie before Smart Match.
+              </p>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-[#301B35]">
+                Active Modes
+              </p>
+              <ModeSwitcher
+                mode={mode}
+                onChange={(next) => {
+                  setMode(next);
+                  if (next === "friend") setFriendEnabled(true);
+                  if (next === "dating") setDatingEnabled(true);
+                }}
+              />
+              <div className="mt-2 flex gap-4 text-xs text-[#301B35]">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={friendEnabled}
+                    onChange={(e) => setFriendEnabled(e.target.checked)}
+                    className="accent-[#D978C7]"
+                  />
+                  Friend Mode
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={datingEnabled}
+                    onChange={(e) => setDatingEnabled(e.target.checked)}
+                    className="accent-[#D978C7]"
+                  />
+                  Dating Mode
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-[#301B35]">
+                Interests
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {INTEREST_OPTIONS.map((item) => (
+                  <InterestChip
+                    key={item.slug}
+                    label={item.label}
+                    emoji={item.emoji}
+                    active={selectedInterests.includes(item.slug)}
+                    onClick={() =>
+                      setSelectedInterests((prev) =>
+                        prev.includes(item.slug)
+                          ? prev.filter((s) => s !== item.slug)
+                          : [...prev, item.slug]
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-[#8A7C8D]">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#D978C7]"
+              />
+              <span>
+                I confirm I am 18+ and accept the Terms of Service and Privacy Policy.
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {submitting ? "Creating account..." : "Create Account"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+        )}
+      </div>
+
+      <p className="mt-8 flex items-center justify-center gap-1.5 text-xs text-[#8A7C8D]">
+        <ShieldCheck className="h-4 w-4 text-[#36B982]" />
+        18+ safety checks & privacy-first discovery
+      </p>
+    </div>
+  );
+}
