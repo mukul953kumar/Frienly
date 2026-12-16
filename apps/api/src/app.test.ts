@@ -113,6 +113,14 @@ test("API health and security boundaries work", async () => {
     );
     assert.equal(verifyResetOtpRes.status, 400);
 
+    const presenceRes = await fetch(`${srv.url}/api/v1/presence`);
+    assert.equal(presenceRes.status, 200);
+    const presenceJson = (await presenceRes.json()) as {
+      onlineCount: number;
+      liveQueueCount: number;
+    };
+    assert.equal(typeof presenceJson.onlineCount, "number");
+
     const oversizedBodyRes = await fetch(`${srv.url}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

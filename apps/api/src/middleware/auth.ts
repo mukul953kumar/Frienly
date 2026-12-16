@@ -4,6 +4,7 @@ import { env } from "../config/env";
 import { prisma } from "../lib/prisma";
 import { sha256 } from "../utils/crypto";
 import { AppError } from "../utils/errors";
+import { touchUserActivity } from "../utils/presence";
 
 export interface AuthenticatedRequest extends Request {
   auth?: {
@@ -68,6 +69,7 @@ export async function requireAuth(
       sessionId: cached.sessionId,
       role: cached.role,
     };
+    touchUserActivity(cached.userId);
     next();
     return;
   }
@@ -109,6 +111,7 @@ export async function requireAuth(
     sessionId: session.id,
     role: session.user.role,
   };
+  touchUserActivity(session.user.id);
   next();
 }
 

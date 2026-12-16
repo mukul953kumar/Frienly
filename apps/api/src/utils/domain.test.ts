@@ -4,6 +4,7 @@ import {
   addLivePairCooldown,
   fuzzCoordinates,
   genderMatchesPreference,
+  getActivityStatus,
   hasLivePairCooldown,
   haversineKm,
   isEveryonePreference,
@@ -54,4 +55,13 @@ test("addLivePairCooldown tracks symmetric cooldown and expiry", () => {
   assert.equal(hasLivePairCooldown("u-b", "u-a"), true);
   addLivePairCooldown("u-c", "u-d", -1);
   assert.equal(hasLivePairCooldown("u-c", "u-d"), false);
+});
+
+test("getActivityStatus classifies online, recent, and 30d stale users", () => {
+  const now = Date.now();
+  assert.equal(getActivityStatus(new Date(now - 60_000), true, now).label, "Active now");
+  assert.equal(getActivityStatus(new Date(now - 3 * 3600_000), false, now).label, "Active today");
+  assert.equal(getActivityStatus(new Date(now - 4 * 24 * 3600_000), false, now).label, "Active this week");
+  assert.equal(getActivityStatus(new Date(now - 20 * 24 * 3600_000), false, now).isStale, false);
+  assert.equal(getActivityStatus(new Date(now - 35 * 24 * 3600_000), false, now).isStale, true);
 });

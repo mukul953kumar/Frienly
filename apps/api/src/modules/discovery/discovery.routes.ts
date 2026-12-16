@@ -3,10 +3,19 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { requireAuth, type AuthenticatedRequest } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
+import { getLiveQueueCount } from "../../sockets/chat";
 import { fuzzCoordinates } from "../../utils/domain";
+import { getOnlineUserCount } from "../../utils/presence";
 import { findCandidates } from "./discovery.service";
 
 export const discoveryRouter = Router();
+
+discoveryRouter.get("/presence", (_req, res) => {
+  res.json({
+    onlineCount: getOnlineUserCount(),
+    liveQueueCount: getLiveQueueCount(),
+  });
+});
 
 const smartMatchQuerySchema = z.object({
   mode: z.enum(["friend", "dating"]).default("friend"),
@@ -59,6 +68,7 @@ discoveryRouter.get(
     res.json({
       pick: data.items[0] ?? null,
       remainingCount: Math.max(0, data.totalEligible - 1),
+      onlineCount: getOnlineUserCount(),
     });
   }
 );

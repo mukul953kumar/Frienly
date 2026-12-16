@@ -3,12 +3,14 @@ import { extractAvatarId } from "../../utils/avatars";
 import { calculateAge } from "../../utils/crypto";
 import {
   genderMatchesPreference,
+  getActivityStatus,
   getBlockedUserIds,
   hasLivePairCooldown,
   haversineKm,
   oppositeGenderPreference,
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
+import { isUserOnline } from "../../utils/presence";
 
 export interface DiscoverQueryInput {
   mode: "friend" | "dating";
@@ -65,12 +67,18 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   ]);
 
   const incomingRequestMap = new Map<string, string>();
+  const incomingLikeSet = new Set<string>();
+  const activeRequestCutoff = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000);
 
   if (query.mode === "dating") {
-    const [likes, matches] = await Promise.all([
+    const [likes, incomingLikes, matches] = await Promise.all([
       prisma.like.findMany({
         where: { fromUserId: userId },
         select: { toUserId: true },
+      }),
+      prisma.like.findMany({
+        where: { toUserId: userId, isPass: false },
+        select: { fromUserId: true },
       }),
       prisma.match.findMany({
         where: { OR: [{ userAId: userId }, { userBId: userId }] },
@@ -78,6 +86,7 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
       }),
     ]);
     for (const l of likes) excludedIds.add(l.toUserId);
+    for (const l of incomingLikes) incomingLikeSet.add(l.fromUserId);
     for (const m of matches) {
       excludedIds.add(m.userAId === userId ? m.userBId : m.userAId);
     }
@@ -88,7 +97,11 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
         select: { receiverId: true },
       }),
       prisma.friendRequest.findMany({
-        where: { receiverId: userId, status: "PENDING" },
+        where: {
+          receiverId: userId,
+          status: "PENDING",
+          createdAt: { gte: activeRequestCutoff },
+        },
         select: { id: true, senderId: true },
       }),
       prisma.friendship.findMany({
@@ -118,12 +131,14 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   const maxDistanceKm =
     query.maxDistanceKm ?? viewer.preferences?.maxDistanceKm ?? 25;
 
+  const staleCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const users = await prisma.user.findMany({
     where: {
       id: { notIn: Array.from(excludedIds) },
       status: "ACTIVE",
       deletedAt: null,
       isAdultVerified: true,
+      lastActiveAt: { gte: staleCutoff },
       verification: { livenessStatus: "APPROVED" },
       profile: { isPaused: false, isHidden: false },
       modes:
@@ -132,10 +147,11 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
           : { datingEnabled: true },
     },
     take: 100,
-    orderBy: { createdAt: "desc" },
+    orderBy: { lastActiveAt: "desc" },
     select: {
       id: true,
       dob: true,
+      lastActiveAt: true,
       profile: true,
       preferences: true,
       location: true,
@@ -195,6 +211,10 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
         if (maxDistanceKm > 0 && distanceKm > maxDistanceKm) return null;
       }
 
+      const candidateOnline = isUserOnline(candidate.id);
+      const activity = getActivityStatus(candidate.lastActiveAt, candidateOnline);
+      if (activity.isStale) return null;
+
       const sharedInterests = candidateInterests.filter((i) =>
         viewerInterestSlugs.has(i.slug)
       );
@@ -203,12 +223,17 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
         (candidate.photos.length > 0 ? 10 : 0);
       const distanceScore =
         distanceKm !== null ? Math.max(0, 20 - distanceKm) : 5;
-      const incomingBonus = incomingRequestMap.has(candidate.id) ? 25 : 0;
+      const incomingBonus = incomingRequestMap.has(candidate.id)
+        ? 25
+        : incomingLikeSet.has(candidate.id)
+          ? 30
+          : 0;
       const score =
         sharedInterests.length * 25 +
         (verified ? 15 : 0) +
         completeness +
         distanceScore +
+        activity.bonusScore +
         incomingBonus;
       const compatibilityScore = Math.min(
         98,
@@ -222,6 +247,8 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
       const reasons: string[] = [];
       if (incomingRequestMap.has(candidate.id)) {
         reasons.push("Sent you a friend request");
+      } else if (incomingLikeSet.has(candidate.id)) {
+        reasons.push("Already interested in matching");
       }
       if (sharedInterests.length > 0) {
         reasons.push(
@@ -256,6 +283,8 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
           reasons,
           compatibilityScore,
           incomingRequestId: incomingRequestMap.get(candidate.id) ?? null,
+          activityLabel: activity.label,
+          isOnline: candidateOnline,
         },
       };
     })

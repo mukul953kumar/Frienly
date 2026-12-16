@@ -11,6 +11,7 @@ import {
   orderedPair,
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
+import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
 
 export const datingRouter = Router();
 
@@ -106,6 +107,7 @@ datingRouter.post(
           body: "Check Discover to see who catches your eye.",
         },
       });
+      void maybeSendOfflineWakeupEmail(toUserId, "DATING_LIKE").catch(() => {});
       res.json({ matched: false });
       return;
     }
@@ -145,6 +147,8 @@ datingRouter.post(
 
       return { match, conversationId: conversation.id };
     }, { timeout: 20000, maxWait: 10000 });
+
+    void maybeSendOfflineWakeupEmail(toUserId, "DATING_MATCH").catch(() => {});
 
     res.status(201).json({
       matched: true,

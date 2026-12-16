@@ -169,3 +169,24 @@ export async function findOrCreatePairConversation(
     },
   });
 }
+
+export function getActivityStatus(
+  lastActiveAt: Date,
+  online: boolean,
+  nowMs = Date.now()
+) {
+  if (online) {
+    return { label: "Active now", bonusScore: 40, isStale: false };
+  }
+  const ageMs = Math.max(0, nowMs - lastActiveAt.getTime());
+  if (ageMs <= 24 * 60 * 60 * 1000) {
+    return { label: "Active today", bonusScore: 28, isStale: false };
+  }
+  if (ageMs <= 7 * 24 * 60 * 60 * 1000) {
+    return { label: "Active this week", bonusScore: 12, isStale: false };
+  }
+  if (ageMs <= 30 * 24 * 60 * 60 * 1000) {
+    return { label: "Active recently", bonusScore: 0, isStale: false };
+  }
+  return { label: "Inactive", bonusScore: -100, isStale: true };
+}

@@ -12,6 +12,7 @@ import {
   orderedPair,
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
+import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
 import { containsSuspiciousLink } from "../../utils/safety-checks";
 
 const sendMessageSchema = z.object({
@@ -410,6 +411,7 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
               update: { status: "PENDING" },
               create: { senderId: userId, receiverId: peerId },
             });
+            void maybeSendOfflineWakeupEmail(peerId, "FRIEND_REQUEST").catch(() => {});
           }
         } else if (action === "ACCEPT") {
           await prisma.$transaction(
@@ -580,6 +582,7 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
             },
           });
         }
+        void maybeSendOfflineWakeupEmail(peer.userId, "MESSAGE").catch(() => {});
       }
 
       res.status(201).json({ message });
@@ -619,12 +622,22 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
 
 export async function cleanupOrphanConversations() {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  await prisma.conversation.deleteMany({
-    where: {
-      friendshipId: null,
-      matchId: null,
-      createdAt: { lt: cutoff },
-      messages: { none: { createdAt: { gte: cutoff } } },
-    },
-  });
+  const staleRequestCutoff = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000);
+  await Promise.all([
+    prisma.conversation.deleteMany({
+      where: {
+        friendshipId: null,
+        matchId: null,
+        createdAt: { lt: cutoff },
+        messages: { none: { createdAt: { gte: cutoff } } },
+      },
+    }),
+    prisma.friendRequest.updateMany({
+      where: {
+        status: "PENDING",
+        createdAt: { lt: staleRequestCutoff },
+      },
+      data: { status: "REJECTED" },
+    }),
+  ]);
 }

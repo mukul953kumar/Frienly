@@ -58,9 +58,11 @@ model User {
   passwordHash    String?
   dob             DateTime
   isAdultVerified Boolean       @default(false)
-  status          AccountStatus @default(ACTIVE)
-  role            AdminRoleType @default(USER)
-  createdAt       DateTime      @default(now())
+  status           AccountStatus @default(ACTIVE)
+  role             AdminRoleType @default(USER)
+  lastActiveAt     DateTime      @default(now())
+  lastAlertEmailAt DateTime?
+  createdAt        DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   deletedAt       DateTime?
 
@@ -93,6 +95,7 @@ model User {
   auditLogs        AuditLog[]
 
   @@index([status, deletedAt])
+  @@index([status, deletedAt, lastActiveAt])
 }
 
 model OtpCode {

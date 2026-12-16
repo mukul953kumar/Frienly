@@ -11,6 +11,7 @@ import {
   orderedPair,
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
+import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
 
 export const friendsRouter = Router();
 
@@ -105,6 +106,7 @@ friendsRouter.post(
         body: "Someone wants to connect in Friend Mode.",
       },
     });
+    void maybeSendOfflineWakeupEmail(receiverId, "FRIEND_REQUEST").catch(() => {});
 
     res.status(201).json({ request });
   }
