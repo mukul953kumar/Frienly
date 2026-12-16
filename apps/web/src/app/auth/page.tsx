@@ -65,6 +65,7 @@ export default function AuthPage() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [registerVerificationToken, setRegisterVerificationToken] = useState<string | null>(null);
+  const [resetVerificationToken, setResetVerificationToken] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +140,8 @@ export default function AuthPage() {
     setError(null);
     if (purpose === "REGISTER") {
       setRegisterVerificationToken(null);
+    } else {
+      setResetVerificationToken(null);
     }
     setSendingOtp(true);
     try {
@@ -152,7 +155,7 @@ export default function AuthPage() {
     }
   }
 
-  async function handleVerifyRegisterOtp() {
+  async function handleVerifyOtp(purpose: "REGISTER" | "RESET_PASSWORD") {
     const trimmedEmail = email.trim();
     const trimmedCode = otpCode.trim();
     if (!trimmedEmail || trimmedCode.length !== 6) {
@@ -162,11 +165,19 @@ export default function AuthPage() {
     setError(null);
     setVerifyingOtp(true);
     try {
-      const res = await frienlyApi.auth.verifyRegisterOtp(
-        trimmedEmail,
-        trimmedCode
-      );
-      setRegisterVerificationToken(res.verificationToken);
+      if (purpose === "REGISTER") {
+        const res = await frienlyApi.auth.verifyRegisterOtp(
+          trimmedEmail,
+          trimmedCode
+        );
+        setRegisterVerificationToken(res.verificationToken);
+      } else {
+        const res = await frienlyApi.auth.verifyResetOtp(
+          trimmedEmail,
+          trimmedCode
+        );
+        setResetVerificationToken(res.verificationToken);
+      }
       showToast("Email verified");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
@@ -182,10 +193,13 @@ export default function AuthPage() {
     try {
       await frienlyApi.auth.resetPassword({
         email: email.trim(),
-        otpCode: otpCode.trim(),
+        ...(resetVerificationToken
+          ? { verificationToken: resetVerificationToken }
+          : { otpCode: otpCode.trim() }),
         newPassword: password,
       });
       setOtpCode("");
+      setResetVerificationToken(null);
       setPassword("");
       setForgotMode(false);
       showToast("Password updated. Please sign in.");
@@ -302,6 +316,8 @@ export default function AuthPage() {
               setGoogleIdToken(null);
               setForgotMode(false);
               setOtpCode("");
+              setRegisterVerificationToken(null);
+              setResetVerificationToken(null);
               setError(null);
             }}
             className={`rounded-full py-2 text-xs font-semibold transition ${
@@ -319,6 +335,7 @@ export default function AuthPage() {
               setForgotMode(false);
               setOtpCode("");
               setRegisterVerificationToken(null);
+              setResetVerificationToken(null);
               setError(null);
             }}
             className={`rounded-full py-2 text-xs font-semibold transition ${
@@ -347,51 +364,89 @@ export default function AuthPage() {
           forgotMode ? (
             <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
               <div>
-                <label htmlFor="reset-email" className="text-xs font-semibold text-[#301B35]">
-                  Email
-                </label>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="reset-email" className="text-xs font-semibold text-[#301B35]">
+                    Email
+                  </label>
+                  {resetVerificationToken && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetVerificationToken(null);
+                        setOtpCode("");
+                        setOtpCooldown(0);
+                      }}
+                      className="text-[11px] font-semibold text-[#D978C7]"
+                    >
+                      Change email
+                    </button>
+                  )}
+                </div>
                 <div className="mt-1 flex gap-2">
                   <input
                     id="reset-email"
                     type="email"
                     required
+                    readOnly={Boolean(resetVerificationToken)}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setResetVerificationToken(null);
+                    }}
                     placeholder="you@example.com"
-                    className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                    className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none read-only:bg-[#FBF5FA] focus:border-[#D978C7]"
                   />
-                  <button
-                    type="button"
-                    disabled={sendingOtp || otpCooldown > 0 || !email.trim()}
-                    onClick={() => void handleSendOtp("RESET_PASSWORD")}
-                    className="shrink-0 rounded-2xl border border-[#D978C7] bg-[#FBF5FA] px-3.5 text-xs font-semibold text-[#301B35] disabled:opacity-50"
-                  >
-                    {sendingOtp
-                      ? "Sending..."
-                      : otpCooldown > 0
-                        ? `${otpCooldown}s`
-                        : "Send Code"}
-                  </button>
+                  {!resetVerificationToken && (
+                    <button
+                      type="button"
+                      disabled={sendingOtp || otpCooldown > 0 || !email.trim()}
+                      onClick={() => void handleSendOtp("RESET_PASSWORD")}
+                      className="shrink-0 rounded-2xl border border-[#D978C7] bg-[#FBF5FA] px-3.5 text-xs font-semibold text-[#301B35] disabled:opacity-50"
+                    >
+                      {sendingOtp
+                        ? "Sending..."
+                        : otpCooldown > 0
+                          ? `${otpCooldown}s`
+                          : "Send Code"}
+                    </button>
+                  )}
+                  {resetVerificationToken && (
+                    <span className="inline-flex shrink-0 items-center rounded-2xl bg-[#36B982]/15 px-3.5 text-xs font-semibold text-[#36B982]">
+                      Verified ✓
+                    </span>
+                  )}
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="reset-otp" className="text-xs font-semibold text-[#301B35]">
-                  6-Digit Code
-                </label>
-                <input
-                  id="reset-otp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
-                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
-                />
-              </div>
+              {!resetVerificationToken && (
+                <div>
+                  <label htmlFor="reset-otp" className="text-xs font-semibold text-[#301B35]">
+                    6-Digit Code
+                  </label>
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      id="reset-otp"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyingOtp || otpCode.trim().length !== 6 || !email.trim()}
+                      onClick={() => void handleVerifyOtp("RESET_PASSWORD")}
+                      className="shrink-0 rounded-2xl bg-[#301B35] px-4 text-xs font-semibold text-white disabled:opacity-40"
+                    >
+                      {verifyingOtp ? "Verifying..." : "Verify"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="reset-pass" className="text-xs font-semibold text-[#301B35]">
@@ -423,6 +478,7 @@ export default function AuthPage() {
                 onClick={() => {
                   setForgotMode(false);
                   setOtpCode("");
+                  setResetVerificationToken(null);
                   setError(null);
                 }}
                 className="w-full text-center text-xs font-semibold text-[#8A7C8D]"
@@ -580,7 +636,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         disabled={verifyingOtp || otpCode.trim().length !== 6 || !email.trim()}
-                        onClick={() => void handleVerifyRegisterOtp()}
+                        onClick={() => void handleVerifyOtp("REGISTER")}
                         className="shrink-0 rounded-2xl bg-[#301B35] px-4 text-xs font-semibold text-white disabled:opacity-40"
                       >
                         {verifyingOtp ? "Verifying..." : "Verify"}

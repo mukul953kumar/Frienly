@@ -32,6 +32,7 @@ import {
   sendEmailVerificationOtp,
   verifyAuthenticatedUserEmail,
   verifyRegisterEmailOtp,
+  verifyResetEmailOtp,
 } from "./auth.service";
 
 export const authRouter = Router();
@@ -97,6 +98,16 @@ authRouter.post(
   validateBody(verifyRegisterOtpSchema),
   async (req, res) => {
     const result = await verifyRegisterEmailOtp(req.body.email, req.body.code);
+    res.json(result);
+  }
+);
+
+authRouter.post(
+  "/verify-reset-otp",
+  otpVerifyLimiter,
+  validateBody(verifyRegisterOtpSchema),
+  async (req, res) => {
+    const result = await verifyResetEmailOtp(req.body.email, req.body.code);
     res.json(result);
   }
 );

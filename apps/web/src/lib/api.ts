@@ -90,9 +90,18 @@ export const frienlyApi = {
         method: "POST",
         body: JSON.stringify({ email, code }),
       }),
+    verifyResetOtp: (email: string, code: string) =>
+      apiRequest<{
+        verified: boolean;
+        verificationToken: string;
+      }>("/auth/verify-reset-otp", {
+        method: "POST",
+        body: JSON.stringify({ email, code }),
+      }),
     resetPassword: (input: {
       email: string;
-      otpCode: string;
+      otpCode?: string;
+      verificationToken?: string;
       newPassword: string;
     }) =>
       apiRequest<{ reset: boolean }>("/auth/reset-password", {

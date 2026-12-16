@@ -14,11 +14,16 @@ export const verifyRegisterOtpSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/),
 });
 
-export const resetPasswordSchema = z.object({
-  email: z.string().trim().email(),
-  otpCode: z.string().trim().regex(/^\d{6}$/),
-  newPassword: z.string().min(8).max(72),
-});
+export const resetPasswordSchema = z
+  .object({
+    email: z.string().trim().email(),
+    otpCode: z.string().trim().regex(/^\d{6}$/).optional(),
+    verificationToken: z.string().trim().min(20).max(200).optional(),
+    newPassword: z.string().min(8).max(72),
+  })
+  .refine((d) => Boolean(d.otpCode || d.verificationToken), {
+    message: "Verification code or token is required",
+  });
 
 export const registerSchema = z
   .object({

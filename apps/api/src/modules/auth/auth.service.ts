@@ -153,24 +153,16 @@ export async function verifyScopedEmailOtp(
   });
 }
 
-export async function verifyRegisterEmailOtp(rawEmail: string, code: string) {
-  const email = rawEmail.trim().toLowerCase();
-  const existing = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
-  if (existing) {
-    throw new AppError(
-      409,
-      "ACCOUNT_EXISTS",
-      "Account already registered. Please sign in."
-    );
-  }
-
-  await verifyScopedEmailOtp(email, "REGISTER", code);
+async function issueScopedVerificationToken(
+  email: string,
+  otpPurpose: "REGISTER" | "RESET_PASSWORD",
+  tokenPrefix: "REGISTER_TOKEN" | "RESET_TOKEN",
+  code: string
+) {
+  await verifyScopedEmailOtp(email, otpPurpose, code);
 
   const verificationToken = generateSessionToken();
-  const tokenTarget = `REGISTER_TOKEN:${email}`;
+  const tokenTarget = `${tokenPrefix}:${email}`;
   await prisma.$transaction([
     prisma.otpCode.updateMany({
       where: { target: tokenTarget, channel: "EMAIL", consumedAt: null },
@@ -189,8 +181,12 @@ export async function verifyRegisterEmailOtp(rawEmail: string, code: string) {
   return { verified: true, verificationToken };
 }
 
-async function consumeRegisterVerificationToken(email: string, token: string) {
-  const tokenTarget = `REGISTER_TOKEN:${email}`;
+async function consumeScopedVerificationToken(
+  email: string,
+  tokenPrefix: "REGISTER_TOKEN" | "RESET_TOKEN",
+  token: string
+) {
+  const tokenTarget = `${tokenPrefix}:${email}`;
   const record = await prisma.otpCode.findFirst({
     where: {
       target: tokenTarget,
@@ -211,6 +207,32 @@ async function consumeRegisterVerificationToken(email: string, token: string) {
     where: { id: record.id },
     data: { consumedAt: new Date() },
   });
+}
+
+export async function verifyRegisterEmailOtp(rawEmail: string, code: string) {
+  const email = rawEmail.trim().toLowerCase();
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new AppError(
+      409,
+      "ACCOUNT_EXISTS",
+      "Account already registered. Please sign in."
+    );
+  }
+  return issueScopedVerificationToken(email, "REGISTER", "REGISTER_TOKEN", code);
+}
+
+export async function verifyResetEmailOtp(rawEmail: string, code: string) {
+  const email = rawEmail.trim().toLowerCase();
+  return issueScopedVerificationToken(
+    email,
+    "RESET_PASSWORD",
+    "RESET_TOKEN",
+    code
+  );
 }
 
 export async function createSession(
@@ -276,7 +298,11 @@ export async function registerUser(
   let emailVerified = false;
   if (email) {
     if (input.verificationToken) {
-      await consumeRegisterVerificationToken(email, input.verificationToken);
+      await consumeScopedVerificationToken(
+        email,
+        "REGISTER_TOKEN",
+        input.verificationToken
+      );
       emailVerified = true;
     } else if (input.otpCode) {
       await verifyScopedEmailOtp(email, "REGISTER", input.otpCode);
@@ -429,11 +455,26 @@ export async function verifyAuthenticatedUserEmail(
 
 export async function resetUserPasswordWithOtp(input: {
   email: string;
-  otpCode: string;
+  otpCode?: string;
+  verificationToken?: string;
   newPassword: string;
 }) {
   const email = input.email.trim().toLowerCase();
-  await verifyScopedEmailOtp(email, "RESET_PASSWORD", input.otpCode);
+  if (input.verificationToken) {
+    await consumeScopedVerificationToken(
+      email,
+      "RESET_TOKEN",
+      input.verificationToken
+    );
+  } else if (input.otpCode) {
+    await verifyScopedEmailOtp(email, "RESET_PASSWORD", input.otpCode);
+  } else {
+    throw new AppError(
+      400,
+      "EMAIL_OTP_REQUIRED",
+      "Verify your email with the 6-digit code first"
+    );
+  }
 
   const user = await prisma.user.findUnique({
     where: { email },
