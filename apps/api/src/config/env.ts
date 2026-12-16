@@ -9,6 +9,8 @@ const envSchema = z.object({
   COOKIE_NAME: z.string().default("frienly_session"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
   GOOGLE_CLIENT_ID: z.string().optional().default(""),
+  RESEND_API_KEY: z.string().optional().default(""),
+  RESEND_FROM_EMAIL: z.string().default("Frienly <noreply@frienly.xyz>"),
 });
 
 export const env = envSchema.parse(process.env);

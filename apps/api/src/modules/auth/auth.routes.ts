@@ -17,13 +17,19 @@ import {
   googleAuthSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
+  sendEmailOtpSchema,
+  verifyEmailOtpSchema,
 } from "./auth.schema";
 import {
   changeUserPassword,
   googleAuthUser,
   loginUser,
   registerUser,
+  resetUserPasswordWithOtp,
   revokeSession,
+  sendEmailVerificationOtp,
+  verifyAuthenticatedUserEmail,
 } from "./auth.service";
 
 export const authRouter = Router();
@@ -42,6 +48,20 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const otpSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 function setSessionCookie(res: Response, token: string, expiresAt: Date) {
   res.cookie(env.COOKIE_NAME, token, {
     ...getSessionCookieOptions(),
@@ -50,8 +70,50 @@ function setSessionCookie(res: Response, token: string, expiresAt: Date) {
 }
 
 authRouter.get("/config", (_req, res) => {
-  res.json({ googleEnabled: Boolean(env.GOOGLE_CLIENT_ID) });
+  res.json({
+    googleEnabled: Boolean(env.GOOGLE_CLIENT_ID),
+    emailOtpRequired: Boolean(env.RESEND_API_KEY),
+  });
 });
+
+authRouter.post(
+  "/send-email-otp",
+  otpSendLimiter,
+  validateBody(sendEmailOtpSchema),
+  async (req, res) => {
+    const result = await sendEmailVerificationOtp(
+      req.body.email,
+      req.body.purpose
+    );
+    res.json(result);
+  }
+);
+
+authRouter.post(
+  "/verify-email-otp",
+  requireAuth,
+  otpVerifyLimiter,
+  validateBody(verifyEmailOtpSchema),
+  async (req: AuthenticatedRequest, res) => {
+    const result = await verifyAuthenticatedUserEmail(
+      req.auth!.userId,
+      req.body.code
+    );
+    res.json(result);
+  }
+);
+
+authRouter.post(
+  "/reset-password",
+  otpVerifyLimiter,
+  validateBody(resetPasswordSchema),
+  async (req, res) => {
+    const result = await resetUserPasswordWithOtp(req.body);
+    disconnectUserSockets(result.userId);
+    invalidateUserSessionCache(result.userId);
+    res.json({ reset: true });
+  }
+);
 
 authRouter.post("/google", authStrictLimiter, validateBody(googleAuthSchema), async (req, res) => {
   const result = await googleAuthUser(req.body, {

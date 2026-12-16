@@ -78,6 +78,21 @@ test("API health and security boundaries work", async () => {
     });
     assert.equal(otpRes.status, 404);
 
+    const configRes = await fetch(`${srv.url}/api/v1/auth/config`);
+    assert.equal(configRes.status, 200);
+    const configJson = (await configRes.json()) as {
+      googleEnabled: boolean;
+      emailOtpRequired: boolean;
+    };
+    assert.equal(typeof configJson.emailOtpRequired, "boolean");
+
+    const verifyEmailRes = await fetch(`${srv.url}/api/v1/auth/verify-email-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "123456" }),
+    });
+    assert.equal(verifyEmailRes.status, 401);
+
     const oversizedBodyRes = await fetch(`${srv.url}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

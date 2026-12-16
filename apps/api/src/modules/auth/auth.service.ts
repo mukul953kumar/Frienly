@@ -2,6 +2,7 @@ import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import {
   calculateAge,
+  generateOtpCode,
   generateSessionToken,
   hashPassword,
   sha256,
@@ -9,6 +10,147 @@ import {
 } from "../../utils/crypto";
 import { oppositeGenderPreference } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
+import { sendOtpEmail, type EmailOtpPurpose } from "../../utils/mailer";
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
+const OTP_WINDOW_MS = 15 * 60 * 1000;
+const MAX_OTP_PER_WINDOW = 3;
+const MAX_OTP_ATTEMPTS = 5;
+
+function scopedOtpTarget(purpose: EmailOtpPurpose, email: string) {
+  return `${purpose}:${email.trim().toLowerCase()}`;
+}
+
+export async function sendEmailVerificationOtp(
+  rawEmail: string,
+  purpose: EmailOtpPurpose
+) {
+  const email = rawEmail.trim().toLowerCase();
+  const target = scopedOtpTarget(purpose, email);
+
+  if (purpose === "REGISTER") {
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppError(
+        409,
+        "ACCOUNT_EXISTS",
+        "Account already registered. Please sign in."
+      );
+    }
+  } else if (purpose === "RESET_PASSWORD") {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, status: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt || user.status === "BANNED" || user.status === "SUSPENDED") {
+      return {
+        sent: true,
+        cooldownSeconds: OTP_COOLDOWN_MS / 1000,
+        expiresInSeconds: OTP_TTL_MS / 1000,
+      };
+    }
+  }
+
+  const now = Date.now();
+  const recentRows = await prisma.otpCode.findMany({
+    where: {
+      target,
+      channel: "EMAIL",
+      createdAt: { gt: new Date(now - OTP_WINDOW_MS) },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, createdAt: true },
+  });
+
+  if (recentRows[0] && now - recentRows[0].createdAt.getTime() < OTP_COOLDOWN_MS) {
+    throw new AppError(
+      429,
+      "OTP_COOLDOWN",
+      "Wait 60 seconds before requesting another code"
+    );
+  }
+
+  if (recentRows.length >= MAX_OTP_PER_WINDOW) {
+    throw new AppError(
+      429,
+      "OTP_RATE_LIMIT",
+      "Too many codes sent to this email. Try again in 15 minutes."
+    );
+  }
+
+  const code = generateOtpCode();
+  const expiresAt = new Date(now + OTP_TTL_MS);
+
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.otpCode.updateMany({
+      where: { target, channel: "EMAIL", consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+    return tx.otpCode.create({
+      data: {
+        target,
+        channel: "EMAIL",
+        codeHash: sha256(code),
+        expiresAt,
+      },
+      select: { id: true },
+    });
+  });
+
+  try {
+    await sendOtpEmail({ to: email, code, purpose });
+  } catch (err) {
+    await prisma.otpCode.delete({ where: { id: created.id } }).catch(() => {});
+    throw err;
+  }
+
+  return {
+    sent: true,
+    cooldownSeconds: OTP_COOLDOWN_MS / 1000,
+    expiresInSeconds: OTP_TTL_MS / 1000,
+  };
+}
+
+export async function verifyScopedEmailOtp(
+  rawEmail: string,
+  purpose: EmailOtpPurpose,
+  code: string
+) {
+  const target = scopedOtpTarget(purpose, rawEmail);
+  const record = await prisma.otpCode.findFirst({
+    where: { target, channel: "EMAIL", consumedAt: null },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!record || record.expiresAt <= new Date()) {
+    throw new AppError(400, "OTP_EXPIRED", "Verification code is missing or expired");
+  }
+
+  if (record.attempts >= MAX_OTP_ATTEMPTS) {
+    throw new AppError(
+      429,
+      "OTP_LOCKED",
+      "Too many invalid attempts. Request a new code."
+    );
+  }
+
+  if (record.codeHash !== sha256(code)) {
+    await prisma.otpCode.update({
+      where: { id: record.id },
+      data: { attempts: { increment: 1 } },
+    });
+    throw new AppError(400, "OTP_INVALID", "Invalid verification code");
+  }
+
+  await prisma.otpCode.update({
+    where: { id: record.id },
+    data: { consumedAt: new Date() },
+  });
+}
 
 export async function createSession(
   userId: string,
@@ -43,6 +185,7 @@ export async function registerUser(
     interestedIn?: string[];
     friendEnabled: boolean;
     datingEnabled: boolean;
+    otpCode?: string;
   },
   meta: { userAgent?: string; ipAddress?: string }
 ) {
@@ -66,6 +209,21 @@ export async function registerUser(
 
   if (existing) {
     throw new AppError(409, "ACCOUNT_EXISTS", "Account already registered");
+  }
+
+  let emailVerified = false;
+  if (email) {
+    if (env.RESEND_API_KEY && !input.otpCode) {
+      throw new AppError(
+        400,
+        "EMAIL_OTP_REQUIRED",
+        "Enter the 6-digit verification code sent to your email"
+      );
+    }
+    if (input.otpCode) {
+      await verifyScopedEmailOtp(email, "REGISTER", input.otpCode);
+      emailVerified = true;
+    }
   }
 
   const passwordHash = await hashPassword(input.password);
@@ -99,7 +257,7 @@ export async function registerUser(
       },
       verification: {
         create: {
-          emailVerified: false,
+          emailVerified,
           phoneVerified: false,
         },
       },
@@ -180,6 +338,68 @@ export async function revokeSession(sessionId: string) {
     where: { id: sessionId },
     data: { revokedAt: new Date() },
   });
+}
+
+export async function verifyAuthenticatedUserEmail(
+  userId: string,
+  code: string
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt || !user.email) {
+    throw new AppError(400, "EMAIL_MISSING", "No email address on account");
+  }
+
+  await verifyScopedEmailOtp(user.email, "VERIFY", code);
+  const verification = await prisma.verification.upsert({
+    where: { userId },
+    update: { emailVerified: true },
+    create: { userId, emailVerified: true },
+    select: { emailVerified: true, phoneVerified: true, livenessStatus: true },
+  });
+
+  return { verified: true, verification };
+}
+
+export async function resetUserPasswordWithOtp(input: {
+  email: string;
+  otpCode: string;
+  newPassword: string;
+}) {
+  const email = input.email.trim().toLowerCase();
+  await verifyScopedEmailOtp(email, "RESET_PASSWORD", input.otpCode);
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, status: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt) {
+    throw new AppError(404, "USER_NOT_FOUND", "Account not found");
+  }
+  if (user.status === "SUSPENDED" || user.status === "BANNED") {
+    throw new AppError(403, "ACCOUNT_RESTRICTED", "Account is suspended or banned");
+  }
+
+  const nextHash = await hashPassword(input.newPassword);
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: nextHash },
+    }),
+    prisma.verification.upsert({
+      where: { userId: user.id },
+      update: { emailVerified: true },
+      create: { userId: user.id, emailVerified: true },
+    }),
+    prisma.deviceSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+
+  return { reset: true, userId: user.id };
 }
 
 export async function changeUserPassword(
