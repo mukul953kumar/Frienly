@@ -13,6 +13,7 @@ import { AppError } from "../../utils/errors";
 import { sendOtpEmail, type EmailOtpPurpose } from "../../utils/mailer";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
+const REGISTER_TOKEN_TTL_MS = 15 * 60 * 1000;
 const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_WINDOW_MS = 15 * 60 * 1000;
 const MAX_OTP_PER_WINDOW = 3;
@@ -152,6 +153,66 @@ export async function verifyScopedEmailOtp(
   });
 }
 
+export async function verifyRegisterEmailOtp(rawEmail: string, code: string) {
+  const email = rawEmail.trim().toLowerCase();
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new AppError(
+      409,
+      "ACCOUNT_EXISTS",
+      "Account already registered. Please sign in."
+    );
+  }
+
+  await verifyScopedEmailOtp(email, "REGISTER", code);
+
+  const verificationToken = generateSessionToken();
+  const tokenTarget = `REGISTER_TOKEN:${email}`;
+  await prisma.$transaction([
+    prisma.otpCode.updateMany({
+      where: { target: tokenTarget, channel: "EMAIL", consumedAt: null },
+      data: { consumedAt: new Date() },
+    }),
+    prisma.otpCode.create({
+      data: {
+        target: tokenTarget,
+        channel: "EMAIL",
+        codeHash: sha256(verificationToken),
+        expiresAt: new Date(Date.now() + REGISTER_TOKEN_TTL_MS),
+      },
+    }),
+  ]);
+
+  return { verified: true, verificationToken };
+}
+
+async function consumeRegisterVerificationToken(email: string, token: string) {
+  const tokenTarget = `REGISTER_TOKEN:${email}`;
+  const record = await prisma.otpCode.findFirst({
+    where: {
+      target: tokenTarget,
+      channel: "EMAIL",
+      codeHash: sha256(token),
+      consumedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!record || record.expiresAt <= new Date()) {
+    throw new AppError(
+      400,
+      "VERIFICATION_EXPIRED",
+      "Email verification expired. Please request a new code."
+    );
+  }
+  await prisma.otpCode.update({
+    where: { id: record.id },
+    data: { consumedAt: new Date() },
+  });
+}
+
 export async function createSession(
   userId: string,
   meta: { userAgent?: string; ipAddress?: string }
@@ -186,6 +247,7 @@ export async function registerUser(
     friendEnabled: boolean;
     datingEnabled: boolean;
     otpCode?: string;
+    verificationToken?: string;
   },
   meta: { userAgent?: string; ipAddress?: string }
 ) {
@@ -213,16 +275,18 @@ export async function registerUser(
 
   let emailVerified = false;
   if (email) {
-    if (env.RESEND_API_KEY && !input.otpCode) {
+    if (input.verificationToken) {
+      await consumeRegisterVerificationToken(email, input.verificationToken);
+      emailVerified = true;
+    } else if (input.otpCode) {
+      await verifyScopedEmailOtp(email, "REGISTER", input.otpCode);
+      emailVerified = true;
+    } else if (env.RESEND_API_KEY) {
       throw new AppError(
         400,
         "EMAIL_OTP_REQUIRED",
-        "Enter the 6-digit verification code sent to your email"
+        "Verify your email with the 6-digit code first"
       );
-    }
-    if (input.otpCode) {
-      await verifyScopedEmailOtp(email, "REGISTER", input.otpCode);
-      emailVerified = true;
     }
   }
 

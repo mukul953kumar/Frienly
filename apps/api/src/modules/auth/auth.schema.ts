@@ -9,6 +9,11 @@ export const verifyEmailOtpSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/),
 });
 
+export const verifyRegisterOtpSchema = z.object({
+  email: z.string().trim().email(),
+  code: z.string().trim().regex(/^\d{6}$/),
+});
+
 export const resetPasswordSchema = z.object({
   email: z.string().trim().email(),
   otpCode: z.string().trim().regex(/^\d{6}$/),
@@ -30,6 +35,7 @@ export const registerSchema = z
     datingEnabled: z.boolean().default(false),
     acceptTerms: z.literal(true),
     otpCode: z.string().trim().regex(/^\d{6}$/).optional(),
+    verificationToken: z.string().trim().min(20).max(200).optional(),
   })
   .refine((data) => Boolean(data.email || data.phone), {
     message: "Email or phone is required",

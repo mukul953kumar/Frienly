@@ -82,6 +82,14 @@ export const frienlyApi = {
         method: "POST",
         body: JSON.stringify({ code }),
       }),
+    verifyRegisterOtp: (email: string, code: string) =>
+      apiRequest<{
+        verified: boolean;
+        verificationToken: string;
+      }>("/auth/verify-register-otp", {
+        method: "POST",
+        body: JSON.stringify({ email, code }),
+      }),
     resetPassword: (input: {
       email: string;
       otpCode: string;
@@ -102,6 +110,7 @@ export const frienlyApi = {
       datingEnabled: boolean;
       acceptTerms: true;
       otpCode?: string;
+      verificationToken?: string;
     }) => {
       const res = await apiRequest<{ user: AuthUser; sessionToken?: string }>(
         "/auth/register",

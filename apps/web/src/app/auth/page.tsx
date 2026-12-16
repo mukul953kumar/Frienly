@@ -63,6 +63,8 @@ export default function AuthPage() {
   const [otpCode, setOtpCode] = useState("");
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [registerVerificationToken, setRegisterVerificationToken] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +137,9 @@ export default function AuthPage() {
       return;
     }
     setError(null);
+    if (purpose === "REGISTER") {
+      setRegisterVerificationToken(null);
+    }
     setSendingOtp(true);
     try {
       const res = await frienlyApi.auth.sendEmailOtp(trimmed, purpose);
@@ -144,6 +149,29 @@ export default function AuthPage() {
       setError(err instanceof Error ? err.message : "Could not send code");
     } finally {
       setSendingOtp(false);
+    }
+  }
+
+  async function handleVerifyRegisterOtp() {
+    const trimmedEmail = email.trim();
+    const trimmedCode = otpCode.trim();
+    if (!trimmedEmail || trimmedCode.length !== 6) {
+      setError("Enter your email and 6-digit verification code.");
+      return;
+    }
+    setError(null);
+    setVerifyingOtp(true);
+    try {
+      const res = await frienlyApi.auth.verifyRegisterOtp(
+        trimmedEmail,
+        trimmedCode
+      );
+      setRegisterVerificationToken(res.verificationToken);
+      showToast("Email verified");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
+    } finally {
+      setVerifyingOtp(false);
     }
   }
 
@@ -228,7 +256,11 @@ export default function AuthPage() {
           friendEnabled,
           datingEnabled,
           acceptTerms: true,
-          ...(otpCode.trim() ? { otpCode: otpCode.trim() } : {}),
+          ...(registerVerificationToken
+            ? { verificationToken: registerVerificationToken }
+            : otpCode.trim()
+              ? { otpCode: otpCode.trim() }
+              : {}),
         });
       }
 
@@ -286,6 +318,7 @@ export default function AuthPage() {
               setAuthTab("register");
               setForgotMode(false);
               setOtpCode("");
+              setRegisterVerificationToken(null);
               setError(null);
             }}
             className={`rounded-full py-2 text-xs font-semibold transition ${
@@ -473,20 +506,39 @@ export default function AuthPage() {
             {!googleIdToken && (
               <>
                 <div>
-                  <label htmlFor="reg-email" className="text-xs font-semibold text-[#301B35]">
-                    Email
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="reg-email" className="text-xs font-semibold text-[#301B35]">
+                      Email
+                    </label>
+                    {registerVerificationToken && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegisterVerificationToken(null);
+                          setOtpCode("");
+                          setOtpCooldown(0);
+                        }}
+                        className="text-[11px] font-semibold text-[#D978C7]"
+                      >
+                        Change email
+                      </button>
+                    )}
+                  </div>
                   <div className="mt-1 flex gap-2">
                     <input
                       id="reg-email"
                       type="email"
                       required
+                      readOnly={Boolean(registerVerificationToken)}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setRegisterVerificationToken(null);
+                      }}
                       placeholder="you@example.com"
-                      className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                      className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none read-only:bg-[#FBF5FA] focus:border-[#D978C7]"
                     />
-                    {emailOtpRequired && (
+                    {emailOtpRequired && !registerVerificationToken && (
                       <button
                         type="button"
                         disabled={sendingOtp || otpCooldown > 0 || !email.trim()}
@@ -500,25 +552,40 @@ export default function AuthPage() {
                             : "Send Code"}
                       </button>
                     )}
+                    {registerVerificationToken && (
+                      <span className="inline-flex shrink-0 items-center rounded-2xl bg-[#36B982]/15 px-3.5 text-xs font-semibold text-[#36B982]">
+                        Verified ✓
+                      </span>
+                    )}
                   </div>
                 </div>
-                {emailOtpRequired && (
+                {emailOtpRequired && !registerVerificationToken && (
                   <div>
                     <label htmlFor="reg-otp" className="text-xs font-semibold text-[#301B35]">
                       Email Verification Code (6 digits)
                     </label>
-                    <input
-                      id="reg-otp"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="\d{6}"
-                      maxLength={6}
-                      required
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                      placeholder="Enter 6-digit code from email"
-                      className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
-                    />
+                    <div className="mt-1 flex gap-2">
+                      <input
+                        id="reg-otp"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="\d{6}"
+                        maxLength={6}
+                        required
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                        placeholder="6-digit code"
+                        className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
+                      />
+                      <button
+                        type="button"
+                        disabled={verifyingOtp || otpCode.trim().length !== 6 || !email.trim()}
+                        onClick={() => void handleVerifyRegisterOtp()}
+                        className="shrink-0 rounded-2xl bg-[#301B35] px-4 text-xs font-semibold text-white disabled:opacity-40"
+                      >
+                        {verifyingOtp ? "Verifying..." : "Verify"}
+                      </button>
+                    </div>
                   </div>
                 )}
                 <div>

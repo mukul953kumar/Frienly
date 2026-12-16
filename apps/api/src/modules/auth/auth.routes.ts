@@ -20,6 +20,7 @@ import {
   resetPasswordSchema,
   sendEmailOtpSchema,
   verifyEmailOtpSchema,
+  verifyRegisterOtpSchema,
 } from "./auth.schema";
 import {
   changeUserPassword,
@@ -30,6 +31,7 @@ import {
   revokeSession,
   sendEmailVerificationOtp,
   verifyAuthenticatedUserEmail,
+  verifyRegisterEmailOtp,
 } from "./auth.service";
 
 export const authRouter = Router();
@@ -85,6 +87,16 @@ authRouter.post(
       req.body.email,
       req.body.purpose
     );
+    res.json(result);
+  }
+);
+
+authRouter.post(
+  "/verify-register-otp",
+  otpVerifyLimiter,
+  validateBody(verifyRegisterOtpSchema),
+  async (req, res) => {
+    const result = await verifyRegisterEmailOtp(req.body.email, req.body.code);
     res.json(result);
   }
 );
