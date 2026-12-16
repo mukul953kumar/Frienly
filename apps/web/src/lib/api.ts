@@ -237,8 +237,14 @@ export const frienlyApi = {
     },
   },
   discover: {
+    presence: () =>
+      apiRequest<{ onlineCount: number; liveQueueCount: number }>("/presence"),
     smartMatch: (mode: "friend" | "dating", params = "") =>
-      apiRequest<{ pick: DiscoveryCandidate | null; remainingCount: number }>(
+      apiRequest<{
+        pick: DiscoveryCandidate | null;
+        remainingCount: number;
+        onlineCount?: number;
+      }>(
         `/smart-match?mode=${mode}${params ? `&${params}` : ""}`
       ),
     updateLocation: (input: {

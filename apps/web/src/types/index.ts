@@ -67,6 +67,8 @@ export interface DiscoveryCandidate {
   reasons: string[];
   compatibilityScore?: number;
   incomingRequestId?: string | null;
+  activityLabel?: string;
+  isOnline?: boolean;
 }
 
 export interface ConnectionPeer {

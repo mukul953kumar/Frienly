@@ -84,6 +84,7 @@ export default function SmartMatchHomePage() {
   >("idle");
   const [gpsMessage, setGpsMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
+  const [onlineUsersCount, setOnlineUsersCount] = useState<number>(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const liveResolvedRef = useRef(false);
   const autoMatchedRef = useRef(false);
@@ -107,6 +108,12 @@ export default function SmartMatchHomePage() {
     };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+
+    void frienlyApi.discover
+      .presence()
+      .then((res) => setOnlineUsersCount(res.onlineCount))
+      .catch(() => {});
+
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -212,6 +219,9 @@ export default function SmartMatchHomePage() {
       }).toString();
 
       const res = await frienlyApi.discover.smartMatch(mode, qs);
+      if (typeof res.onlineCount === "number") {
+        setOnlineUsersCount(res.onlineCount);
+      }
       if (liveResolvedRef.current) return;
       if (!res.pick) {
         const atMaxRange =
@@ -968,8 +978,17 @@ export default function SmartMatchHomePage() {
                       ? ` • ~${matchPick.distanceKm} km away`
                       : ""}
                   </p>
-                  <span className="mt-2 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#6D5E70]">
-                    Offline right now • Send a request to connect
+                  <span
+                    className={`mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold ${
+                      matchPick.isOnline ? "text-[#1D7A54]" : "text-[#6D5E70]"
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        matchPick.isOnline ? "bg-[#36B982]" : "bg-[#D978C7]/60"
+                      }`}
+                    />
+                    {matchPick.activityLabel ?? "Active recently"} • Send a request to connect
                   </span>
                 </div>
 
@@ -1095,7 +1114,11 @@ export default function SmartMatchHomePage() {
                       ) : (
                         <Radio className="h-3 w-3 text-[#36B982]" />
                       )}
-                      {isPaused ? "Profile Paused" : "Ready to Match"}
+                      {isPaused
+                        ? "Profile Paused"
+                        : onlineUsersCount > 1
+                          ? `${onlineUsersCount} online now`
+                          : "Ready to Match"}
                     </span>
                   </>
                 ) : (
