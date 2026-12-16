@@ -1,0 +1,15 @@
+import type { MetadataRoute } from "next";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/safety", "/auth"],
+        disallow: ["/admin", "/chats", "/matches", "/profile", "/api/"],
+      },
+    ],
+    sitemap: "https://www.frienly.xyz/sitemap.xml",
+    host: "https://www.frienly.xyz",
+  };
+}

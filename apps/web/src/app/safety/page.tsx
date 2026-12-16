@@ -1,6 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Lock, MapPin, Scale, ShieldCheck, UserCheck } from "lucide-react";
 import { TopHeader } from "@/components/navigation";
+
+export const metadata: Metadata = {
+  title: "Privacy & Safety Centre",
+  description:
+    "Learn how Frienly protects your privacy with 18+ AI selfie verification, approximate location rounding, zero gender paywalls, and human moderation.",
+  alternates: {
+    canonical: "/safety",
+  },
+};
 
 const RULES = [
   {
