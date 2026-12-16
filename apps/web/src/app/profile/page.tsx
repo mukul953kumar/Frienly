@@ -76,7 +76,17 @@ export default function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [emailOtpCooldown, setEmailOtpCooldown] = useState(0);
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailVerifying, setEmailVerifying] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  useEffect(() => {
+    if (emailOtpCooldown <= 0) return;
+    const t = setTimeout(() => setEmailOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [emailOtpCooldown]);
 
   const loadProfile = useCallback(async () => {
     if (!user) return;
@@ -251,6 +261,19 @@ export default function ProfilePage() {
                     ? `AI Verified: ${verifiedGender}`
                     : "Selfie Verification Pending"}
                 </span>
+                {user?.email && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      user.verification?.emailVerified
+                        ? "bg-[#36B982]/15 text-[#36B982]"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {user.verification?.emailVerified
+                      ? "Email Verified"
+                      : "Email Unverified"}
+                  </span>
+                )}
               </div>
             </div>
           </section>
@@ -280,6 +303,92 @@ export default function ProfilePage() {
                 : "Verify Gender via Live Selfie"}
             </button>
           </section>
+
+          {user?.email && !user.verification?.emailVerified && (
+            <section className="space-y-3 rounded-3xl border border-[#E8D7F0] bg-white p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#301B35]">
+                    Verify Your Email
+                  </h3>
+                  <p className="text-xs text-[#8A7C8D]">
+                    Confirm {user.email} with a 6-digit code via Resend.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={emailSending || emailOtpCooldown > 0}
+                  onClick={async () => {
+                    if (!user.email) return;
+                    setEmailSending(true);
+                    try {
+                      const res = await frienlyApi.auth.sendEmailOtp(
+                        user.email,
+                        "VERIFY"
+                      );
+                      setEmailOtpCooldown(res.cooldownSeconds || 60);
+                      showToast("Verification code sent to your email");
+                    } catch (err) {
+                      showToast(
+                        err instanceof Error ? err.message : "Could not send code"
+                      );
+                    } finally {
+                      setEmailSending(false);
+                    }
+                  }}
+                  className="shrink-0 rounded-full border border-[#D978C7] bg-[#FBF5FA] px-3.5 py-1.5 text-xs font-semibold text-[#301B35] disabled:opacity-50"
+                >
+                  {emailSending
+                    ? "Sending..."
+                    : emailOtpCooldown > 0
+                      ? `${emailOtpCooldown}s`
+                      : "Send Code"}
+                </button>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (emailOtpCode.length !== 6) {
+                    showToast("Enter the 6-digit verification code");
+                    return;
+                  }
+                  setEmailVerifying(true);
+                  try {
+                    await frienlyApi.auth.verifyEmailOtp(emailOtpCode);
+                    setEmailOtpCode("");
+                    await refreshUser();
+                    showToast("Email verified");
+                  } catch (err) {
+                    showToast(
+                      err instanceof Error ? err.message : "Verification failed"
+                    );
+                  } finally {
+                    setEmailVerifying(false);
+                  }
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={emailOtpCode}
+                  onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="6-digit code"
+                  className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA] px-3.5 py-2 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
+                />
+                <button
+                  type="submit"
+                  disabled={emailVerifying}
+                  className="shrink-0 rounded-full bg-[#D978C7] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {emailVerifying ? "Verifying..." : "Verify"}
+                </button>
+              </form>
+            </section>
+          )}
 
           <section className="space-y-3 rounded-3xl border border-[#E8D7F0] bg-white p-4">
             <div className="flex items-center justify-between">

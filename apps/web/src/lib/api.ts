@@ -58,7 +58,39 @@ export async function apiRequest<T>(
 
 export const frienlyApi = {
   auth: {
-    config: () => apiRequest<{ googleEnabled: boolean }>("/auth/config"),
+    config: () =>
+      apiRequest<{ googleEnabled: boolean; emailOtpRequired: boolean }>(
+        "/auth/config"
+      ),
+    sendEmailOtp: (
+      email: string,
+      purpose: "REGISTER" | "VERIFY" | "RESET_PASSWORD"
+    ) =>
+      apiRequest<{
+        sent: boolean;
+        cooldownSeconds: number;
+        expiresInSeconds: number;
+      }>("/auth/send-email-otp", {
+        method: "POST",
+        body: JSON.stringify({ email, purpose }),
+      }),
+    verifyEmailOtp: (code: string) =>
+      apiRequest<{
+        verified: boolean;
+        verification: AuthUser["verification"];
+      }>("/auth/verify-email-otp", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      }),
+    resetPassword: (input: {
+      email: string;
+      otpCode: string;
+      newPassword: string;
+    }) =>
+      apiRequest<{ reset: boolean }>("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
     register: async (input: {
       email: string;
       password: string;
@@ -69,6 +101,7 @@ export const frienlyApi = {
       friendEnabled: boolean;
       datingEnabled: boolean;
       acceptTerms: true;
+      otpCode?: string;
     }) => {
       const res = await apiRequest<{ user: AuthUser; sessionToken?: string }>(
         "/auth/register",

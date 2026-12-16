@@ -59,8 +59,26 @@ export default function AuthPage() {
     "coffee",
   ]);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [emailOtpRequired, setEmailOtpRequired] = useState(true);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void frienlyApi.auth
+      .config()
+      .then((cfg) => setEmailOtpRequired(cfg.emailOtpRequired))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
 
   useEffect(() => {
     if (!googleClientId) return;
@@ -109,6 +127,46 @@ export default function AuthPage() {
       script.remove();
     };
   }, [googleClientId, refreshUser, router, showToast]);
+
+  async function handleSendOtp(purpose: "REGISTER" | "RESET_PASSWORD") {
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError("Enter your email address first.");
+      return;
+    }
+    setError(null);
+    setSendingOtp(true);
+    try {
+      const res = await frienlyApi.auth.sendEmailOtp(trimmed, purpose);
+      setOtpCooldown(res.cooldownSeconds || 60);
+      showToast("Verification code sent to your email");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send code");
+    } finally {
+      setSendingOtp(false);
+    }
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await frienlyApi.auth.resetPassword({
+        email: email.trim(),
+        otpCode: otpCode.trim(),
+        newPassword: password,
+      });
+      setOtpCode("");
+      setPassword("");
+      setForgotMode(false);
+      showToast("Password updated. Please sign in.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset password");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -170,6 +228,7 @@ export default function AuthPage() {
           friendEnabled,
           datingEnabled,
           acceptTerms: true,
+          ...(otpCode.trim() ? { otpCode: otpCode.trim() } : {}),
         });
       }
 
@@ -209,6 +268,8 @@ export default function AuthPage() {
             onClick={() => {
               setAuthTab("login");
               setGoogleIdToken(null);
+              setForgotMode(false);
+              setOtpCode("");
               setError(null);
             }}
             className={`rounded-full py-2 text-xs font-semibold transition ${
@@ -223,6 +284,8 @@ export default function AuthPage() {
             type="button"
             onClick={() => {
               setAuthTab("register");
+              setForgotMode(false);
+              setOtpCode("");
               setError(null);
             }}
             className={`rounded-full py-2 text-xs font-semibold transition ${
@@ -248,46 +311,148 @@ export default function AuthPage() {
         )}
 
         {authTab === "login" ? (
-          <form onSubmit={handleLogin} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="login-email" className="text-xs font-semibold text-[#301B35]">
-                Email
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-              />
-            </div>
+          forgotMode ? (
+            <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="reset-email" className="text-xs font-semibold text-[#301B35]">
+                  Email
+                </label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    id="reset-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                  />
+                  <button
+                    type="button"
+                    disabled={sendingOtp || otpCooldown > 0 || !email.trim()}
+                    onClick={() => void handleSendOtp("RESET_PASSWORD")}
+                    className="shrink-0 rounded-2xl border border-[#D978C7] bg-[#FBF5FA] px-3.5 text-xs font-semibold text-[#301B35] disabled:opacity-50"
+                  >
+                    {sendingOtp
+                      ? "Sending..."
+                      : otpCooldown > 0
+                        ? `${otpCooldown}s`
+                        : "Send Code"}
+                  </button>
+                </div>
+              </div>
 
-            <div>
-              <label htmlFor="login-pass" className="text-xs font-semibold text-[#301B35]">
-                Password
-              </label>
-              <input
-                id="login-pass"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-              />
-            </div>
+              <div>
+                <label htmlFor="reset-otp" className="text-xs font-semibold text-[#301B35]">
+                  6-Digit Code
+                </label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="123456"
+                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {submitting ? "Signing in..." : "Sign In"}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+              <div>
+                <label htmlFor="reset-pass" className="text-xs font-semibold text-[#301B35]">
+                  New Password (min 8 characters)
+                </label>
+                <input
+                  id="reset-pass"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {submitting ? "Updating..." : "Reset Password"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode(false);
+                  setOtpCode("");
+                  setError(null);
+                }}
+                className="w-full text-center text-xs font-semibold text-[#8A7C8D]"
+              >
+                Back to Sign In
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="login-email" className="text-xs font-semibold text-[#301B35]">
+                  Email
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="login-pass" className="text-xs font-semibold text-[#301B35]">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setPassword("");
+                      setOtpCode("");
+                      setError(null);
+                    }}
+                    className="text-[11px] font-semibold text-[#D978C7]"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <input
+                  id="login-pass"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {submitting ? "Signing in..." : "Sign In"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          )
         ) : (
           <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
             <div>
@@ -311,16 +476,51 @@ export default function AuthPage() {
                   <label htmlFor="reg-email" className="text-xs font-semibold text-[#301B35]">
                     Email
                   </label>
-                  <input
-                    id="reg-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-                  />
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="min-w-0 flex-1 rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                    />
+                    {emailOtpRequired && (
+                      <button
+                        type="button"
+                        disabled={sendingOtp || otpCooldown > 0 || !email.trim()}
+                        onClick={() => void handleSendOtp("REGISTER")}
+                        className="shrink-0 rounded-2xl border border-[#D978C7] bg-[#FBF5FA] px-3.5 text-xs font-semibold text-[#301B35] disabled:opacity-50"
+                      >
+                        {sendingOtp
+                          ? "Sending..."
+                          : otpCooldown > 0
+                            ? `${otpCooldown}s`
+                            : "Send Code"}
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {emailOtpRequired && (
+                  <div>
+                    <label htmlFor="reg-otp" className="text-xs font-semibold text-[#301B35]">
+                      Email Verification Code (6 digits)
+                    </label>
+                    <input
+                      id="reg-otp"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="Enter 6-digit code from email"
+                      className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm tracking-widest text-[#301B35] outline-none focus:border-[#D978C7]"
+                    />
+                  </div>
+                )}
                 <div>
                   <label htmlFor="reg-pass" className="text-xs font-semibold text-[#301B35]">
                     Password (min 8 characters)
