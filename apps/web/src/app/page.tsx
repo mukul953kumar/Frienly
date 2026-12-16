@@ -84,7 +84,8 @@ export default function SmartMatchHomePage() {
   >("idle");
   const [gpsMessage, setGpsMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
-  const [onlineUsersCount, setOnlineUsersCount] = useState<number>(0);
+  const [onlineUsersCount, setOnlineUsersCount] = useState<number | null>(null);
+  const [liveQueueCount, setLiveQueueCount] = useState<number>(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const liveResolvedRef = useRef(false);
   const autoMatchedRef = useRef(false);
@@ -109,12 +110,20 @@ export default function SmartMatchHomePage() {
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    void frienlyApi.discover
-      .presence()
-      .then((res) => setOnlineUsersCount(res.onlineCount))
-      .catch(() => {});
+    const syncPresence = () => {
+      void frienlyApi.discover
+        .presence()
+        .then((res) => {
+          setOnlineUsersCount(res.onlineCount);
+          setLiveQueueCount(res.liveQueueCount);
+        })
+        .catch(() => {});
+    };
+    syncPresence();
+    const presenceTimer = setInterval(syncPresence, 20_000);
 
     return () => {
+      clearInterval(presenceTimer);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
@@ -196,12 +205,22 @@ export default function SmartMatchHomePage() {
       }, 650);
     };
 
+    const onPresenceUpdate = (payload: {
+      onlineCount: number;
+      liveQueueCount: number;
+    }) => {
+      setOnlineUsersCount(payload.onlineCount);
+      setLiveQueueCount(payload.liveQueueCount);
+    };
+
     socket.on("smartmatch:live_matched", onLiveMatched);
+    socket.on("presence:update", onPresenceUpdate);
 
     return () => {
       stopTimers();
       socket.emit("smartmatch:leave");
       socket.off("smartmatch:live_matched", onLiveMatched);
+      socket.off("presence:update", onPresenceUpdate);
     };
   }, [refreshChats, router, showToast]);
 
@@ -221,6 +240,9 @@ export default function SmartMatchHomePage() {
       const res = await frienlyApi.discover.smartMatch(mode, qs);
       if (typeof res.onlineCount === "number") {
         setOnlineUsersCount(res.onlineCount);
+      }
+      if (typeof res.liveQueueCount === "number") {
+        setLiveQueueCount(res.liveQueueCount);
       }
       if (liveResolvedRef.current) return;
       if (!res.pick) {
@@ -607,8 +629,11 @@ export default function SmartMatchHomePage() {
                   <ShieldCheck className="h-3 w-3 text-[#36B982]" />
                   AI Verified Community
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#D978C7] shadow-xs">
-                  100% Free • Preview Mode
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#D978C7] shadow-xs">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#36B982]" />
+                  {onlineUsersCount !== null && onlineUsersCount > 0
+                    ? `${onlineUsersCount} online now`
+                    : "100% Free • Preview Mode"}
                 </span>
               </div>
 
@@ -925,8 +950,10 @@ export default function SmartMatchHomePage() {
                   {phase === "live_opening"
                     ? "Opening your direct chat now."
                     : scanProgress < 50
-                      ? `Checking live queue in ${mode === "friend" ? "Make Friends" : "Find a Date"}`
-                      : "Checking compatible profiles nearby"}
+                      ? liveQueueCount > 1
+                        ? `Live queue active (${liveQueueCount} searching right now)`
+                        : `Checking live queue in ${mode === "friend" ? "Make Friends" : "Find a Date"}`
+                      : "Checking active verified profiles nearby"}
                 </p>
                 {phase === "live_opening" && liveConversationId && (
                   <button
@@ -1114,11 +1141,7 @@ export default function SmartMatchHomePage() {
                       ) : (
                         <Radio className="h-3 w-3 text-[#36B982]" />
                       )}
-                      {isPaused
-                        ? "Profile Paused"
-                        : onlineUsersCount > 1
-                          ? `${onlineUsersCount} online now`
-                          : "Ready to Match"}
+                      {isPaused ? "Profile Paused" : "Ready to Match"}
                     </span>
                   </>
                 ) : (
@@ -1171,9 +1194,29 @@ export default function SmartMatchHomePage() {
                 <Sparkles className="h-4 w-4" />
                 Start Smart Match
               </button>
-              <p className="mt-1.5 text-[10px] text-[#6D5E70]">
-                Checks live online queue first, then nearby verified profiles.
-              </p>
+              <div className="mt-2 inline-flex self-center items-center justify-center gap-2 rounded-full bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#301B35] shadow-xs">
+                <span className="relative flex h-2 w-2 shrink-0">
+                  {(onlineUsersCount ?? 0) > 0 && (
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#36B982] opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      (onlineUsersCount ?? 0) > 0 ? "bg-[#36B982]" : "bg-[#D978C7]"
+                    }`}
+                  />
+                </span>
+                <span>
+                  {onlineUsersCount === null
+                    ? "Checking live status..."
+                    : liveQueueCount > 0
+                      ? `${onlineUsersCount} online • ${liveQueueCount} in live queue`
+                      : onlineUsersCount > 1
+                        ? `${onlineUsersCount} users online now`
+                        : onlineUsersCount === 1
+                          ? "1 user online (you) • Offline profiles ready"
+                          : "0 in live queue • Verified profiles ready"}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">

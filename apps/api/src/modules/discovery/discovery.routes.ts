@@ -69,6 +69,7 @@ discoveryRouter.get(
       pick: data.items[0] ?? null,
       remainingCount: Math.max(0, data.totalEligible - 1),
       onlineCount: getOnlineUserCount(),
+      liveQueueCount: getLiveQueueCount(),
     });
   }
 );

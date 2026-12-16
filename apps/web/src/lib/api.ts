@@ -244,6 +244,7 @@ export const frienlyApi = {
         pick: DiscoveryCandidate | null;
         remainingCount: number;
         onlineCount?: number;
+        liveQueueCount?: number;
       }>(
         `/smart-match?mode=${mode}${params ? `&${params}` : ""}`
       ),

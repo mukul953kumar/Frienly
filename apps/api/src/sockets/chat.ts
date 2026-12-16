@@ -21,7 +21,11 @@ import {
 } from "../utils/domain";
 import { containsSuspiciousLink } from "../utils/safety-checks";
 import { maybeSendOfflineWakeupEmail } from "../utils/mailer";
-import { addOnlineSocket, removeOnlineSocket } from "../utils/presence";
+import {
+  addOnlineSocket,
+  getOnlineUserCount,
+  removeOnlineSocket,
+} from "../utils/presence";
 
 const socketMessageSchema = z.object({
   conversationId: z.string().uuid(),
@@ -158,10 +162,18 @@ export function attachChatSocket(httpServer: HttpServer) {
     }
   });
 
+  function broadcastPresence() {
+    io.emit("presence:update", {
+      onlineCount: getOnlineUserCount(),
+      liveQueueCount: liveQueue.size,
+    });
+  }
+
   io.on("connection", async (socket) => {
     const userId = socket.data.userId as string;
     addOnlineSocket(userId, socket.id);
     socket.join(`user:${userId}`);
+    broadcastPresence();
 
     const memberships = await prisma.conversationMember.findMany({
       where: { userId },
@@ -322,6 +334,7 @@ export function attachChatSocket(httpServer: HttpServer) {
 
       if (!matchedPeer) {
         liveQueue.set(userId, entry);
+        broadcastPresence();
         ack?.({ queued: true });
         return;
       }
@@ -352,10 +365,13 @@ export function attachChatSocket(httpServer: HttpServer) {
         pick: toPeerCard(entry, summaryForPeer),
       });
       ack?.({ paired: true, conversationId: conversation.id });
+      broadcastPresence();
     });
 
     socket.on("smartmatch:leave", () => {
-      liveQueue.delete(userId);
+      if (liveQueue.delete(userId)) {
+        broadcastPresence();
+      }
     });
 
     socket.on("conversation:join", async (payload) => {
@@ -453,6 +469,7 @@ export function attachChatSocket(httpServer: HttpServer) {
     socket.on("disconnect", () => {
       liveQueue.delete(userId);
       removeOnlineSocket(userId, socket.id);
+      broadcastPresence();
     });
   });
 
