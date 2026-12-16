@@ -14,21 +14,9 @@ import {
 import { AppError } from "../../utils/errors";
 import { containsSuspiciousLink } from "../../utils/safety-checks";
 
-const sendMessageSchema = z
-  .object({
-    body: z.string().trim().max(2000).default(""),
-    imageUrl: z
-      .string()
-      .trim()
-      .url()
-      .refine((u) => u.startsWith("https://"), {
-        message: "Only HTTPS image URLs are allowed",
-      })
-      .optional(),
-  })
-  .refine((m) => Boolean(m.body || m.imageUrl), {
-    message: "Message text or image is required",
-  });
+const sendMessageSchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+});
 
 const connectionActionSchema = z.object({
   action: z.enum(["SEND", "ACCEPT", "DECLINE"]),
@@ -558,7 +546,6 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
           conversationId,
           senderId: userId,
           body: req.body.body,
-          imageUrl: req.body.imageUrl,
         },
       });
 
@@ -574,14 +561,25 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
       }
 
       if (peer) {
-        await prisma.notification.create({
-          data: {
+        const recentUnread = await prisma.notification.findFirst({
+          where: {
             userId: peer.userId,
             type: "NEW_MESSAGE",
-            title: "New message",
-            body: req.body.body ? req.body.body.slice(0, 80) : "Sent an image",
+            readAt: null,
+            createdAt: { gt: new Date(Date.now() - 60_000) },
           },
+          select: { id: true },
         });
+        if (!recentUnread) {
+          await prisma.notification.create({
+            data: {
+              userId: peer.userId,
+              type: "NEW_MESSAGE",
+              title: "New message",
+              body: req.body.body.slice(0, 80),
+            },
+          });
+        }
       }
 
       res.status(201).json({ message });

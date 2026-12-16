@@ -71,6 +71,13 @@ test("API health and security boundaries work", async () => {
     });
     assert.equal(badOriginRes.status, 403);
 
+    const otpRes = await fetch(`${srv.url}/api/v1/auth/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: "a@b.com", channel: "EMAIL" }),
+    });
+    assert.equal(otpRes.status, 404);
+
     const oversizedBodyRes = await fetch(`${srv.url}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

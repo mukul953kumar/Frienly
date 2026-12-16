@@ -29,6 +29,14 @@ safetyRouter.post(
       throw new AppError(400, "INVALID_TARGET", "Cannot block yourself");
     }
 
+    const targetExists = await prisma.user.findUnique({
+      where: { id: blockedId },
+      select: { id: true },
+    });
+    if (!targetExists) {
+      throw new AppError(404, "USER_NOT_FOUND", "User not found");
+    }
+
     const [userAId, userBId] = orderedPair(blockerId, blockedId);
 
     await prisma.$transaction([
@@ -103,6 +111,32 @@ safetyRouter.post(
     const reporterId = req.auth!.userId;
     if (reporterId === req.body.targetUserId) {
       throw new AppError(400, "INVALID_TARGET", "Cannot report yourself");
+    }
+
+    const [targetUser, existingOpen] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: req.body.targetUserId },
+        select: { id: true },
+      }),
+      prisma.report.findFirst({
+        where: {
+          reporterId,
+          targetUserId: req.body.targetUserId,
+          status: "OPEN",
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    if (!targetUser) {
+      throw new AppError(404, "USER_NOT_FOUND", "User not found");
+    }
+    if (existingOpen) {
+      throw new AppError(
+        409,
+        "REPORT_ALREADY_OPEN",
+        "You already have an open report for this user"
+      );
     }
 
     const report = await prisma.report.create({

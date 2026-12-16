@@ -17,8 +17,6 @@ import {
   googleAuthSchema,
   loginSchema,
   registerSchema,
-  sendOtpSchema,
-  verifyOtpSchema,
 } from "./auth.schema";
 import {
   changeUserPassword,
@@ -26,8 +24,6 @@ import {
   loginUser,
   registerUser,
   revokeSession,
-  sendOtp,
-  verifyOtp,
 } from "./auth.service";
 
 export const authRouter = Router();
@@ -35,6 +31,13 @@ export const authRouter = Router();
 const authStrictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -67,17 +70,7 @@ authRouter.post("/google", authStrictLimiter, validateBody(googleAuthSchema), as
   });
 });
 
-authRouter.post("/send-otp", authStrictLimiter, validateBody(sendOtpSchema), async (req, res) => {
-  const result = await sendOtp(req.body.target, req.body.channel);
-  res.json(result);
-});
-
-authRouter.post("/verify-otp", authStrictLimiter, validateBody(verifyOtpSchema), async (req, res) => {
-  const result = await verifyOtp(req.body.target, req.body.channel, req.body.code);
-  res.json(result);
-});
-
-authRouter.post("/register", authStrictLimiter, validateBody(registerSchema), async (req, res) => {
+authRouter.post("/register", registerLimiter, validateBody(registerSchema), async (req, res) => {
   const { user, session } = await registerUser(req.body, {
     userAgent: req.get("user-agent"),
     ipAddress: req.ip,

@@ -23,38 +23,42 @@ async function main() {
     });
   }
 
-  const adminEmail = "admin@frienly.local";
-  const existingAdmin = await prisma.user.findUnique({
-    where: { email: adminEmail },
-  });
+  const adminEmail = process.env.ADMIN_SEED_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD;
 
-  if (!existingAdmin) {
-    await prisma.user.create({
-      data: {
-        email: adminEmail,
-        passwordHash: await hashPassword("AdminPass123!"),
-        dob: new Date("1998-01-15"),
-        isAdultVerified: true,
-        role: "SUPER_ADMIN",
-        profile: {
-          create: {
-            displayName: "Frienly Admin",
-            gender: "Non-binary",
-            city: "Bengaluru",
-            area: "Indiranagar",
-            isHidden: true,
+  if (adminEmail && adminPassword && adminPassword.length >= 12) {
+    const existingAdmin = await prisma.user.findUnique({
+      where: { email: adminEmail },
+    });
+
+    if (!existingAdmin) {
+      await prisma.user.create({
+        data: {
+          email: adminEmail,
+          passwordHash: await hashPassword(adminPassword),
+          dob: new Date("1998-01-15"),
+          isAdultVerified: true,
+          role: "SUPER_ADMIN",
+          profile: {
+            create: {
+              displayName: "Frienly Admin",
+              gender: "Non-binary",
+              city: "Bengaluru",
+              area: "Indiranagar",
+              isHidden: true,
+            },
+          },
+          modes: { create: { friendEnabled: true, datingEnabled: false } },
+          preferences: { create: {} },
+          verification: {
+            create: { emailVerified: true, livenessStatus: "APPROVED" },
           },
         },
-        modes: { create: { friendEnabled: true, datingEnabled: false } },
-        preferences: { create: {} },
-        verification: {
-          create: { emailVerified: true, livenessStatus: "APPROVED" },
-        },
-      },
-    });
+      });
+    }
   }
 
-  console.info("Seeded interests and development admin account.");
+  console.info("Seeded interests.");
 }
 
 main()

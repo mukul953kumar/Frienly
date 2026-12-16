@@ -1,9 +1,7 @@
-import type { OtpChannel } from "@prisma/client";
 import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import {
   calculateAge,
-  generateOtpCode,
   generateSessionToken,
   hashPassword,
   sha256,
@@ -11,96 +9,6 @@ import {
 } from "../../utils/crypto";
 import { oppositeGenderPreference } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
-
-const OTP_TTL_MS = 10 * 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
-
-function normalizeTarget(target: string, channel: OtpChannel) {
-  return channel === "EMAIL" ? target.trim().toLowerCase() : target.trim();
-}
-
-export async function sendOtp(target: string, channel: OtpChannel) {
-  const normalized = normalizeTarget(target, channel);
-  const recent = await prisma.otpCode.findFirst({
-    where: {
-      target: normalized,
-      channel,
-      consumedAt: null,
-      createdAt: { gt: new Date(Date.now() - 30_000) },
-    },
-    select: { id: true },
-  });
-  if (recent) {
-    throw new AppError(
-      429,
-      "OTP_COOLDOWN",
-      "Wait 30 seconds before requesting a new code"
-    );
-  }
-
-  const code = generateOtpCode();
-  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
-
-  await prisma.$transaction([
-    prisma.otpCode.updateMany({
-      where: { target: normalized, channel, consumedAt: null },
-      data: { consumedAt: new Date() },
-    }),
-    prisma.otpCode.create({
-      data: {
-        target: normalized,
-        channel,
-        codeHash: sha256(code),
-        expiresAt,
-      },
-    }),
-  ]);
-
-  if (env.NODE_ENV !== "production") {
-    console.info(`[DEV OTP] ${channel} ${normalized}: ${code}`);
-  }
-
-  return {
-    sent: true,
-    channel,
-    expiresInSeconds: OTP_TTL_MS / 1000,
-  };
-}
-
-export async function verifyOtp(
-  target: string,
-  channel: OtpChannel,
-  code: string
-) {
-  const normalized = normalizeTarget(target, channel);
-  const record = await prisma.otpCode.findFirst({
-    where: { target: normalized, channel, consumedAt: null },
-    orderBy: { createdAt: "desc" },
-  });
-
-  if (!record || record.expiresAt <= new Date()) {
-    throw new AppError(400, "OTP_EXPIRED", "OTP is missing or expired");
-  }
-
-  if (record.attempts >= MAX_OTP_ATTEMPTS) {
-    throw new AppError(429, "OTP_LOCKED", "Too many invalid OTP attempts");
-  }
-
-  if (record.codeHash !== sha256(code)) {
-    await prisma.otpCode.update({
-      where: { id: record.id },
-      data: { attempts: { increment: 1 } },
-    });
-    throw new AppError(400, "OTP_INVALID", "Invalid verification code");
-  }
-
-  await prisma.otpCode.update({
-    where: { id: record.id },
-    data: { consumedAt: new Date() },
-  });
-
-  return { verified: true };
-}
 
 export async function createSession(
   userId: string,
@@ -128,14 +36,13 @@ export async function registerUser(
   input: {
     email?: string;
     phone?: string;
-    password?: string;
+    password: string;
     dob: string;
     displayName: string;
     gender: string;
     interestedIn?: string[];
     friendEnabled: boolean;
     datingEnabled: boolean;
-    otpCode?: string;
   },
   meta: { userAgent?: string; ipAddress?: string }
 ) {
@@ -147,14 +54,6 @@ export async function registerUser(
 
   const email = input.email?.trim().toLowerCase();
   const phone = input.phone?.trim();
-
-  if (input.otpCode) {
-    if (phone) {
-      await verifyOtp(phone, "PHONE", input.otpCode);
-    } else if (email) {
-      await verifyOtp(email, "EMAIL", input.otpCode);
-    }
-  }
 
   const existing = await prisma.user.findFirst({
     where: {
@@ -169,7 +68,7 @@ export async function registerUser(
     throw new AppError(409, "ACCOUNT_EXISTS", "Account already registered");
   }
 
-  const passwordHash = input.password ? await hashPassword(input.password) : null;
+  const passwordHash = await hashPassword(input.password);
   const defaultPref = oppositeGenderPreference("Pending");
   const preferred = input.interestedIn?.length ? input.interestedIn : defaultPref;
 
@@ -200,8 +99,8 @@ export async function registerUser(
       },
       verification: {
         create: {
-          emailVerified: Boolean(email && input.otpCode && !phone),
-          phoneVerified: Boolean(phone && input.otpCode),
+          emailVerified: false,
+          phoneVerified: false,
         },
       },
     },
@@ -228,7 +127,7 @@ export async function registerUser(
 }
 
 export async function loginUser(
-  input: { target: string; password?: string; otpCode?: string },
+  input: { target: string; password: string },
   meta: { userAgent?: string; ipAddress?: string }
 ) {
   const isEmail = input.target.includes("@");
@@ -249,16 +148,16 @@ export async function loginUser(
     throw new AppError(403, "ACCOUNT_RESTRICTED", "Account is suspended or banned");
   }
 
-  if (input.otpCode) {
-    await verifyOtp(normalized, isEmail ? "EMAIL" : "PHONE", input.otpCode);
-  } else if (input.password) {
-    if (!user.passwordHash) {
-      throw new AppError(401, "INVALID_CREDENTIALS", "Use OTP login for this account");
-    }
-    const ok = await verifyPassword(input.password, user.passwordHash);
-    if (!ok) {
-      throw new AppError(401, "INVALID_CREDENTIALS", "Invalid credentials");
-    }
+  if (!user.passwordHash) {
+    throw new AppError(
+      401,
+      "INVALID_CREDENTIALS",
+      "Sign in with Google for this account"
+    );
+  }
+  const ok = await verifyPassword(input.password, user.passwordHash);
+  if (!ok) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid credentials");
   }
 
   const session = await createSession(user.id, meta);

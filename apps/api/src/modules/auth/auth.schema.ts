@@ -1,21 +1,10 @@
 import { z } from "zod";
 
-export const sendOtpSchema = z.object({
-  target: z.string().trim().min(3).max(120),
-  channel: z.enum(["EMAIL", "PHONE"]),
-});
-
-export const verifyOtpSchema = z.object({
-  target: z.string().trim().min(3).max(120),
-  channel: z.enum(["EMAIL", "PHONE"]),
-  code: z.string().trim().regex(/^\d{6}$/),
-});
-
 export const registerSchema = z
   .object({
     email: z.string().trim().email().optional(),
     phone: z.string().trim().min(8).max(20).optional(),
-    password: z.string().min(8).max(72).optional(),
+    password: z.string().min(8).max(72),
     dob: z.string().refine((val) => !Number.isNaN(Date.parse(val)), {
       message: "Valid date of birth required",
     }),
@@ -25,24 +14,15 @@ export const registerSchema = z
     friendEnabled: z.boolean().default(true),
     datingEnabled: z.boolean().default(false),
     acceptTerms: z.literal(true),
-    otpCode: z.string().trim().regex(/^\d{6}$/).optional(),
   })
   .refine((data) => Boolean(data.email || data.phone), {
     message: "Email or phone is required",
-  })
-  .refine((data) => Boolean(data.password || data.otpCode), {
-    message: "Password is required",
   });
 
-export const loginSchema = z
-  .object({
-    target: z.string().trim().min(3).max(120),
-    password: z.string().min(1).optional(),
-    otpCode: z.string().trim().regex(/^\d{6}$/).optional(),
-  })
-  .refine((data) => Boolean(data.password || data.otpCode), {
-    message: "Password or OTP code is required",
-  });
+export const loginSchema = z.object({
+  target: z.string().trim().min(3).max(120),
+  password: z.string().min(1).max(72),
+});
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).optional(),
