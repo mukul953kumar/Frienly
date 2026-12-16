@@ -640,6 +640,12 @@ export default function ProfilePage() {
               >
                 Safety Centre
               </Link>
+              <Link
+                href="/privacy"
+                className="rounded-full border border-[#E8D7F0] px-4 py-2 text-xs font-semibold text-[#301B35]"
+              >
+                Privacy Policy
+              </Link>
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(true)}

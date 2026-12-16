@@ -390,14 +390,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
 
-        <Link
-          href={user ? "/safety" : "/auth"}
-          onClick={(e) => handleNavClick(e, user ? "/safety" : "/auth")}
-          className="flex items-center gap-2 rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA] px-3.5 py-2.5 text-xs font-semibold text-[#301B35]"
-        >
-          <ShieldCheck className="h-4 w-4 text-[#36B982]" />
-          {user ? "Safety & Privacy" : "Sign In / Join"}
-        </Link>
+        <div className="space-y-2">
+          <Link
+            href={user ? "/safety" : "/auth"}
+            onClick={(e) => handleNavClick(e, user ? "/safety" : "/auth")}
+            className="flex items-center gap-2 rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA] px-3.5 py-2.5 text-xs font-semibold text-[#301B35]"
+          >
+            <ShieldCheck className="h-4 w-4 text-[#36B982]" />
+            {user ? "Safety & Privacy" : "Sign In / Join"}
+          </Link>
+          <Link
+            href="/privacy"
+            onClick={(e) => handleNavClick(e, "/privacy")}
+            className="block px-3.5 text-[11px] font-medium text-[#8A7C8D] hover:text-[#301B35]"
+          >
+            Privacy Policy
+          </Link>
+        </div>
       </aside>
 
       <main className="mx-auto w-full max-w-4xl flex-1 pb-20 md:pb-8">

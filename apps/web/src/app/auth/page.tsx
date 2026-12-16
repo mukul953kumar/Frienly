@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
@@ -437,7 +438,14 @@ export default function AuthPage() {
                 className="mt-0.5 h-4 w-4 accent-[#D978C7]"
               />
               <span>
-                I confirm I am 18+ and accept the Terms of Service and Privacy Policy.
+                I confirm I am 18+ and accept the Terms of Service and{" "}
+                <Link
+                  href="/privacy"
+                  className="font-semibold text-[#D978C7] underline"
+                >
+                  Privacy Policy
+                </Link>
+                .
               </span>
             </label>
 

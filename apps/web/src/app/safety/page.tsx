@@ -64,12 +64,20 @@ export default function SafetyPage() {
           ))}
         </div>
 
-        <Link
-          href="/profile"
-          className="inline-block rounded-full border border-[#E8D7F0] bg-white px-5 py-2.5 text-xs font-semibold text-[#301B35]"
-        >
-          ← Back to Profile
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/privacy"
+            className="inline-block rounded-full border border-[#D978C7] bg-[#FBF5FA] px-5 py-2.5 text-xs font-semibold text-[#301B35]"
+          >
+            Read Full Privacy Policy
+          </Link>
+          <Link
+            href="/profile"
+            className="inline-block rounded-full border border-[#E8D7F0] bg-white px-5 py-2.5 text-xs font-semibold text-[#301B35]"
+          >
+            ← Back to Profile
+          </Link>
+        </div>
       </div>
     </div>
   );
