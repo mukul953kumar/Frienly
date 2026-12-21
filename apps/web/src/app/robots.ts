@@ -9,7 +9,9 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin", "/chats", "/matches", "/profile", "/api/"],
       },
     ],
-    sitemap: "https://www.frienly.xyz/sitemap.xml",
-    host: "https://www.frienly.xyz",
+    sitemap: [
+      "https://www.frienly.xyz/sitemap-pages.xml",
+      "https://www.frienly.xyz/sitemap.xml",
+    ],
   };
 }
