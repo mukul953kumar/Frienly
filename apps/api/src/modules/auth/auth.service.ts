@@ -341,7 +341,7 @@ export async function registerUser(
       },
       preferences: {
         create: {
-          friendInterestedIn: defaultPref,
+          friendInterestedIn: preferred,
           datingInterestedIn: preferred,
         },
       },
@@ -655,7 +655,7 @@ export async function googleAuthUser(
       },
       preferences: {
         create: {
-          friendInterestedIn: defaultPref,
+          friendInterestedIn: preferred,
           datingInterestedIn: preferred,
         },
       },

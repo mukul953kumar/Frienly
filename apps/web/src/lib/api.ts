@@ -243,6 +243,7 @@ export const frienlyApi = {
       apiRequest<{
         pick: DiscoveryCandidate | null;
         remainingCount: number;
+        widerAvailableCount?: number;
         onlineCount?: number;
         liveQueueCount?: number;
       }>(

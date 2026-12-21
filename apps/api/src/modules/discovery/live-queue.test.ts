@@ -38,6 +38,14 @@ test("canPairLiveEntries pairs compatible users in same mode only", () => {
   assert.equal(canPairLiveEntries(man, wrongMode), false);
 });
 
+test("canPairLiveEntries strictly enforces selected gender preference", () => {
+  const seeker = makeEntry({ userId: "u1", gender: "Man", interestedIn: ["Women"] });
+  const otherManOpen = makeEntry({ userId: "u2", gender: "Man", interestedIn: ["Everyone"] });
+  const womanWantingWomen = makeEntry({ userId: "u3", gender: "Woman", interestedIn: ["Women"] });
+  assert.equal(canPairLiveEntries(seeker, otherManOpen), false);
+  assert.equal(canPairLiveEntries(seeker, womanWantingWomen), false);
+});
+
 test("canPairLiveEntries respects blocks and age bounds", () => {
   const u1 = makeEntry({ userId: "u1", excludedIds: new Set(["u2"]) });
   const u2 = makeEntry({ userId: "u2", gender: "Woman", interestedIn: ["Men"] });

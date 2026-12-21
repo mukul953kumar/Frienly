@@ -24,6 +24,7 @@ import { maybeSendOfflineWakeupEmail } from "../utils/mailer";
 import {
   addOnlineSocket,
   getOnlineUserCount,
+  getOnlineUserIds,
   removeOnlineSocket,
 } from "../utils/presence";
 
@@ -40,13 +41,20 @@ const liveJoinSchema = z.object({
   mode: z.enum(["friend", "dating"]),
   ageMin: z.number().int().min(18).max(99).optional(),
   ageMax: z.number().int().min(18).max(99).optional(),
+  interestedIn: z.array(z.string().trim().min(1).max(30)).min(1).optional(),
   excludeIds: z.array(z.string().uuid()).max(50).optional(),
+});
+
+const acceptInviteSchema = z.object({
+  seekerId: z.string().uuid(),
+  mode: z.enum(["friend", "dating"]),
 });
 
 const liveQueue = new Map<string, LiveQueueEntry>();
 const sendLimitMap = new Map<string, number[]>();
 const queueLimitMap = new Map<string, number[]>();
 const joinLimitMap = new Map<string, number[]>();
+const inviteCooldownMap = new Map<string, number>();
 let activeIo: SocketServer | null = null;
 
 function isRateLimited(
@@ -111,6 +119,210 @@ function toPeerCard(
     activityLabel: "Active now",
     isOnline: true,
   };
+}
+
+async function loadLiveUserProfile(userId: string) {
+  const [viewer, blockedIds] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        profile: true,
+        modes: true,
+        preferences: true,
+        photos: { take: 1, orderBy: { position: "asc" } },
+        interests: { include: { interest: true } },
+        verification: {
+          select: { livenessStatus: true, phoneVerified: true },
+        },
+      },
+    }),
+    getBlockedUserIds(userId),
+  ]);
+  return { viewer, blockedIds };
+}
+
+async function buildExcludedIds(
+  userId: string,
+  mode: "friend" | "dating",
+  blockedIds: string[],
+  extraIds: string[] = []
+) {
+  const excludedIds = new Set<string>([userId, ...blockedIds, ...extraIds]);
+  if (mode === "dating") {
+    const passCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [passes, matches] = await Promise.all([
+      prisma.like.findMany({
+        where: { fromUserId: userId, isPass: true, createdAt: { gte: passCutoff } },
+        select: { toUserId: true },
+      }),
+      prisma.match.findMany({
+        where: { OR: [{ userAId: userId }, { userBId: userId }] },
+        select: { userAId: true, userBId: true },
+      }),
+    ]);
+    for (const p of passes) excludedIds.add(p.toUserId);
+    for (const m of matches) {
+      excludedIds.add(m.userAId === userId ? m.userBId : m.userAId);
+    }
+  } else {
+    const friendships = await prisma.friendship.findMany({
+      where: { OR: [{ userAId: userId }, { userBId: userId }] },
+      select: { userAId: true, userBId: true },
+    });
+    for (const f of friendships) {
+      excludedIds.add(f.userAId === userId ? f.userBId : f.userAId);
+    }
+  }
+  return excludedIds;
+}
+
+function buildLiveEntry(input: {
+  viewer: NonNullable<Awaited<ReturnType<typeof loadLiveUserProfile>>["viewer"]>;
+  socketId: string;
+  mode: "friend" | "dating";
+  ageMin?: number;
+  ageMax?: number;
+  interestedIn?: string[];
+  excludedIds: Set<string>;
+}): LiveQueueEntry {
+  const { viewer, mode } = input;
+  const ageMin = Math.max(18, input.ageMin ?? viewer.preferences?.ageMin ?? 18);
+  const ageMax = Math.max(ageMin, input.ageMax ?? viewer.preferences?.ageMax ?? 45);
+  const prefList = input.interestedIn?.length
+    ? input.interestedIn
+    : mode === "friend"
+      ? viewer.preferences?.friendInterestedIn ??
+        oppositeGenderPreference(viewer.profile!.gender)
+      : viewer.preferences?.datingInterestedIn ??
+        oppositeGenderPreference(viewer.profile!.gender);
+
+  return {
+    userId: viewer.id,
+    socketId: input.socketId,
+    mode,
+    gender: viewer.profile!.gender,
+    interestedIn: prefList,
+    age: calculateAge(viewer.dob),
+    ageMin,
+    ageMax,
+    displayName: viewer.profile!.displayName,
+    photo: extractAvatarId(viewer.photos),
+    bio: viewer.profile!.bio,
+    city: viewer.profile!.city,
+    area: viewer.profile!.area,
+    verified: true,
+    interests: viewer.interests.map((i) => i.interest),
+    excludedIds: input.excludedIds,
+    joinedAt: Date.now(),
+  };
+}
+
+async function pairLiveEntries(
+  io: SocketServer,
+  first: LiveQueueEntry,
+  second: LiveQueueEntry
+) {
+  const [userAId, userBId] = orderedPair(first.userId, second.userId);
+  const conversation = await findOrCreatePairConversation(prisma, {
+    mode: first.mode === "friend" ? "FRIEND" : "DATING",
+    userAId,
+    userBId,
+  });
+
+  io.sockets.sockets.get(first.socketId)?.join(`conversation:${conversation.id}`);
+  io.sockets.sockets.get(second.socketId)?.join(`conversation:${conversation.id}`);
+
+  const summaryForFirst = computeLiveMatchSummary(first, second);
+  const summaryForSecond = computeLiveMatchSummary(second, first);
+
+  io.to(`user:${first.userId}`).emit("smartmatch:live_matched", {
+    conversationId: conversation.id,
+    mode: first.mode,
+    pick: toPeerCard(second, summaryForFirst),
+  });
+  io.to(`user:${second.userId}`).emit("smartmatch:live_matched", {
+    conversationId: conversation.id,
+    mode: first.mode,
+    pick: toPeerCard(first, summaryForSecond),
+  });
+
+  return conversation.id;
+}
+
+async function broadcastLiveInvites(io: SocketServer, seeker: LiveQueueEntry) {
+  const now = Date.now();
+  if (inviteCooldownMap.size > 1000) {
+    for (const [k, exp] of inviteCooldownMap.entries()) {
+      if (exp <= now) inviteCooldownMap.delete(k);
+    }
+  }
+
+  const candidateIds = getOnlineUserIds()
+    .filter((uid) => {
+      if (uid === seeker.userId) return false;
+      if (liveQueue.has(uid)) return false;
+      if (seeker.excludedIds.has(uid)) return false;
+      if (hasLivePairCooldown(seeker.userId, uid)) return false;
+      const exp = inviteCooldownMap.get(`${seeker.userId}:${uid}`);
+      return !exp || exp <= now;
+    })
+    .slice(0, 25);
+
+  if (candidateIds.length === 0) return;
+
+  const candidates = await prisma.user.findMany({
+    where: {
+      id: { in: candidateIds },
+      status: "ACTIVE",
+      deletedAt: null,
+      isAdultVerified: true,
+      verification: { livenessStatus: "APPROVED" },
+      profile: { isPaused: false, isHidden: false },
+      modes:
+        seeker.mode === "friend"
+          ? { friendEnabled: true }
+          : { datingEnabled: true },
+    },
+    include: {
+      profile: true,
+      preferences: true,
+      photos: { take: 1, orderBy: { position: "asc" } },
+      interests: { include: { interest: true } },
+    },
+  });
+
+  let sentCount = 0;
+  for (const candidate of candidates) {
+    if (sentCount >= 5) break;
+    if (!candidate.profile) continue;
+    const blocked = await isBlockedBetween(seeker.userId, candidate.id);
+    if (blocked) continue;
+    const candidateExcluded = await buildExcludedIds(
+      candidate.id,
+      seeker.mode,
+      []
+    );
+    const candidateEntry = buildLiveEntry({
+      viewer: {
+        ...candidate,
+        modes: null,
+        verification: { livenessStatus: "APPROVED", phoneVerified: false },
+      },
+      socketId: "",
+      mode: seeker.mode,
+      excludedIds: candidateExcluded,
+    });
+    if (!canPairLiveEntries(seeker, candidateEntry)) continue;
+    inviteCooldownMap.set(`${seeker.userId}:${candidate.id}`, now + 90_000);
+    const summary = computeLiveMatchSummary(candidateEntry, seeker);
+    io.to(`user:${candidate.id}`).emit("smartmatch:invite", {
+      seekerId: seeker.userId,
+      mode: seeker.mode,
+      pick: toPeerCard(seeker, summary),
+      expiresAt: now + 22_000,
+    });
+    sentCount++;
+  }
 }
 
 export function attachChatSocket(httpServer: HttpServer) {
@@ -195,22 +407,7 @@ export function attachChatSocket(httpServer: HttpServer) {
       }
 
       const { mode } = parsed.data;
-      const [viewer, blockedIds] = await Promise.all([
-        prisma.user.findUnique({
-          where: { id: userId },
-          include: {
-            profile: true,
-            modes: true,
-            preferences: true,
-            photos: { take: 1, orderBy: { position: "asc" } },
-            interests: { include: { interest: true } },
-            verification: {
-              select: { livenessStatus: true, phoneVerified: true },
-            },
-          },
-        }),
-        getBlockedUserIds(userId),
-      ]);
+      const { viewer, blockedIds } = await loadLiveUserProfile(userId);
 
       if (
         !viewer ||
@@ -245,70 +442,21 @@ export function attachChatSocket(httpServer: HttpServer) {
         return;
       }
 
-      const excludedIds = new Set<string>([
+      const excludedIds = await buildExcludedIds(
         userId,
-        ...blockedIds,
-        ...(parsed.data.excludeIds ?? []),
-      ]);
-
-      if (mode === "dating") {
-        const [passes, matches] = await Promise.all([
-          prisma.like.findMany({
-            where: { fromUserId: userId, isPass: true },
-            select: { toUserId: true },
-          }),
-          prisma.match.findMany({
-            where: { OR: [{ userAId: userId }, { userBId: userId }] },
-            select: { userAId: true, userBId: true },
-          }),
-        ]);
-        for (const p of passes) excludedIds.add(p.toUserId);
-        for (const m of matches) {
-          excludedIds.add(m.userAId === userId ? m.userBId : m.userAId);
-        }
-      } else {
-        const friendships = await prisma.friendship.findMany({
-          where: { OR: [{ userAId: userId }, { userBId: userId }] },
-          select: { userAId: true, userBId: true },
-        });
-        for (const f of friendships) {
-          excludedIds.add(f.userAId === userId ? f.userBId : f.userAId);
-        }
-      }
-
-      const ageMin = Math.max(
-        18,
-        parsed.data.ageMin ?? viewer.preferences?.ageMin ?? 18
+        mode,
+        blockedIds,
+        parsed.data.excludeIds ?? []
       );
-      const ageMax = Math.max(
-        ageMin,
-        parsed.data.ageMax ?? viewer.preferences?.ageMax ?? 45
-      );
-
-      const entry: LiveQueueEntry = {
-        userId,
+      const entry = buildLiveEntry({
+        viewer,
         socketId: socket.id,
         mode,
-        gender: viewer.profile.gender,
-        interestedIn:
-          mode === "friend"
-            ? viewer.preferences?.friendInterestedIn ??
-              oppositeGenderPreference(viewer.profile.gender)
-            : viewer.preferences?.datingInterestedIn ??
-              oppositeGenderPreference(viewer.profile.gender),
-        age: calculateAge(viewer.dob),
-        ageMin,
-        ageMax,
-        displayName: viewer.profile.displayName,
-        photo: extractAvatarId(viewer.photos),
-        bio: viewer.profile.bio,
-        city: viewer.profile.city,
-        area: viewer.profile.area,
-        verified: true,
-        interests: viewer.interests.map((i) => i.interest),
+        ageMin: parsed.data.ageMin,
+        ageMax: parsed.data.ageMax,
+        interestedIn: parsed.data.interestedIn,
         excludedIds,
-        joinedAt: Date.now(),
-      };
+      });
 
       liveQueue.delete(userId);
       const now = Date.now();
@@ -316,7 +464,7 @@ export function attachChatSocket(httpServer: HttpServer) {
 
       for (const [candidateId, candidate] of liveQueue.entries()) {
         if (
-          now - candidate.joinedAt > 60_000 ||
+          now - candidate.joinedAt > 120_000 ||
           !io.sockets.sockets.has(candidate.socketId)
         ) {
           liveQueue.delete(candidateId);
@@ -336,35 +484,89 @@ export function attachChatSocket(httpServer: HttpServer) {
         liveQueue.set(userId, entry);
         broadcastPresence();
         ack?.({ queued: true });
+        void broadcastLiveInvites(io, entry).catch(() => {});
         return;
       }
 
-      const [userAId, userBId] = orderedPair(entry.userId, matchedPeer.userId);
-      const conversation = await findOrCreatePairConversation(prisma, {
-        mode: mode === "friend" ? "FRIEND" : "DATING",
-        userAId,
-        userBId,
-      });
+      const conversationId = await pairLiveEntries(io, entry, matchedPeer);
+      ack?.({ paired: true, conversationId });
+      broadcastPresence();
+    });
 
-      io.sockets.sockets.get(entry.socketId)?.join(`conversation:${conversation.id}`);
-      io.sockets.sockets
-        .get(matchedPeer.socketId)
-        ?.join(`conversation:${conversation.id}`);
+    socket.on("smartmatch:accept_invite", async (payload, ack) => {
+      const parsed = acceptInviteSchema.safeParse(payload);
+      if (!parsed.success) {
+        ack?.({ error: "INVALID_REQUEST" });
+        return;
+      }
+      const { seekerId, mode } = parsed.data;
+      const seeker = liveQueue.get(seekerId);
+      if (
+        !seeker ||
+        seeker.mode !== mode ||
+        !io.sockets.sockets.has(seeker.socketId)
+      ) {
+        if (seeker) {
+          liveQueue.delete(seekerId);
+          broadcastPresence();
+        }
+        ack?.({
+          error: "EXPIRED",
+          message: "They already matched or left live search.",
+        });
+        return;
+      }
 
-      const summaryForEntry = computeLiveMatchSummary(entry, matchedPeer);
-      const summaryForPeer = computeLiveMatchSummary(matchedPeer, entry);
+      const { viewer, blockedIds } = await loadLiveUserProfile(userId);
+      if (
+        !viewer ||
+        !viewer.profile ||
+        viewer.profile.isPaused ||
+        viewer.profile.isHidden ||
+        viewer.verification?.livenessStatus !== "APPROVED"
+      ) {
+        ack?.({
+          error: "PROFILE_UNAVAILABLE",
+          message: "Complete verification and keep profile active to join",
+        });
+        return;
+      }
 
-      io.to(entry.socketId).emit("smartmatch:live_matched", {
-        conversationId: conversation.id,
+      const modeEnabled =
+        mode === "friend"
+          ? viewer.modes?.friendEnabled
+          : viewer.modes?.datingEnabled;
+      if (!modeEnabled) {
+        ack?.({
+          error: "MODE_DISABLED",
+          message: `Enable ${mode} mode to accept this invite`,
+        });
+        return;
+      }
+
+      const excludedIds = await buildExcludedIds(userId, mode, blockedIds);
+      const acceptor = buildLiveEntry({
+        viewer,
+        socketId: socket.id,
         mode,
-        pick: toPeerCard(matchedPeer, summaryForEntry),
+        excludedIds,
       });
-      io.to(matchedPeer.socketId).emit("smartmatch:live_matched", {
-        conversationId: conversation.id,
-        mode,
-        pick: toPeerCard(entry, summaryForPeer),
-      });
-      ack?.({ paired: true, conversationId: conversation.id });
+
+      if (
+        !canPairLiveEntries(seeker, acceptor) ||
+        hasLivePairCooldown(seeker.userId, acceptor.userId)
+      ) {
+        ack?.({
+          error: "PREFERENCE_MISMATCH",
+          message: "This invite no longer matches your current preferences.",
+        });
+        return;
+      }
+
+      liveQueue.delete(seekerId);
+      liveQueue.delete(userId);
+      const conversationId = await pairLiveEntries(io, seeker, acceptor);
+      ack?.({ paired: true, conversationId });
       broadcastPresence();
     });
 

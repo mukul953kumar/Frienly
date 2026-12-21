@@ -60,13 +60,20 @@ export function haversineKm(
   return Math.max(1, Math.round(km));
 }
 
+function normalizeGenderToken(raw: string) {
+  const value = raw.trim().toLowerCase();
+  if (value === "female" || value === "woman" || value === "women") return "woman";
+  if (value === "male" || value === "man" || value === "men") return "man";
+  if (value === "everyone" || value === "all") return "everyone";
+  return value;
+}
+
 function acceptsGender(preferences: string[], gender: string) {
-  const target = gender.trim().toLowerCase();
+  const target = normalizeGenderToken(gender);
+  if (!target || target === "pending") return false;
   return preferences.some((pref) => {
-    const p = pref.trim().toLowerCase();
-    if (p === "everyone" || p === "all") return true;
-    if (p === "women" && target === "woman") return true;
-    if (p === "men" && target === "man") return true;
+    const p = normalizeGenderToken(pref);
+    if (p === "everyone") return true;
     return p === target;
   });
 }

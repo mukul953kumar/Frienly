@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import type { DiscoveryFilters } from "@/types";
+import type { AppMode, DiscoveryFilters } from "@/types";
+
+const GENDER_PREF_OPTIONS = [
+  { value: "Women", label: "Women" },
+  { value: "Men", label: "Men" },
+  { value: "Everyone", label: "Everyone" },
+];
 
 const DISTANCE_OPTIONS = [2, 5, 10, 25, 50, 0];
 const AGE_PRESETS: Array<{ label: string; min: number; max: number }> = [
@@ -15,11 +21,13 @@ const AGE_PRESETS: Array<{ label: string; min: number; max: number }> = [
 export function FilterSheet({
   open,
   onClose,
+  mode = "friend",
   filters,
   onApply,
 }: {
   open: boolean;
   onClose: () => void;
+  mode?: AppMode;
   filters: DiscoveryFilters;
   onApply: (next: DiscoveryFilters) => void;
 }) {
@@ -56,6 +64,40 @@ export function FilterSheet({
         </div>
 
         <div className="space-y-4">
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#301B35]">
+              <span>
+                {mode === "dating"
+                  ? "Dating Preference (Strict)"
+                  : "Friends With (Strict)"}
+              </span>
+              <span className="text-[#D978C7]">
+                {draft.interestedIn ?? "Everyone"}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {GENDER_PREF_OPTIONS.map((opt) => {
+                const active = (draft.interestedIn ?? "Everyone") === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      setDraft((d) => ({ ...d, interestedIn: opt.value }))
+                    }
+                    className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? "bg-[#D978C7] text-white shadow-xs"
+                        : "border border-[#E8D7F0] bg-[#FBF5FA] text-[#301B35]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div>
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#301B35]">
               <span>Age Range (18+)</span>
@@ -189,6 +231,7 @@ export function FilterSheet({
                 ageMax: 35,
                 maxDistanceKm: 10,
                 verifiedOnly: false,
+                interestedIn: draft.interestedIn ?? "Everyone",
               };
               setDraft(reset);
               onApply(reset);

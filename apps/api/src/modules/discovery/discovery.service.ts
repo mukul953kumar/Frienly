@@ -19,6 +19,8 @@ export interface DiscoverQueryInput {
   ageMax?: number;
   maxDistanceKm?: number;
   verifiedOnly?: boolean;
+  interestedIn?: string[];
+  recyclePasses?: boolean;
   excludeIds?: string[];
 }
 
@@ -71,10 +73,11 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   const activeRequestCutoff = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000);
 
   if (query.mode === "dating") {
+    const passCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [likes, incomingLikes, matches] = await Promise.all([
       prisma.like.findMany({
         where: { fromUserId: userId },
-        select: { toUserId: true },
+        select: { toUserId: true, isPass: true, createdAt: true },
       }),
       prisma.like.findMany({
         where: { toUserId: userId, isPass: false },
@@ -85,7 +88,13 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
         select: { userAId: true, userBId: true },
       }),
     ]);
-    for (const l of likes) excludedIds.add(l.toUserId);
+    for (const l of likes) {
+      if (!l.isPass) {
+        excludedIds.add(l.toUserId);
+      } else if (!query.recyclePasses && l.createdAt >= passCutoff) {
+        excludedIds.add(l.toUserId);
+      }
+    }
     for (const l of incomingLikes) incomingLikeSet.add(l.fromUserId);
     for (const m of matches) {
       excludedIds.add(m.userAId === userId ? m.userBId : m.userAId);
@@ -119,8 +128,9 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   const viewerInterestSlugs = new Set(
     viewer.interests.map((i) => i.interest.slug)
   );
-  const viewerPrefList =
-    query.mode === "friend"
+  const viewerPrefList = query.interestedIn?.length
+    ? query.interestedIn
+    : query.mode === "friend"
       ? viewer.preferences?.friendInterestedIn ??
         oppositeGenderPreference(viewer.profile.gender)
       : viewer.preferences?.datingInterestedIn ??
@@ -162,6 +172,8 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
       },
     },
   });
+
+  let widerAvailableCount = 0;
 
   const ranked = users
     .map((candidate) => {
@@ -208,7 +220,10 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
           candidate.location.approxLat,
           candidate.location.approxLng
         );
-        if (maxDistanceKm > 0 && distanceKm > maxDistanceKm) return null;
+        if (maxDistanceKm > 0 && distanceKm > maxDistanceKm) {
+          widerAvailableCount++;
+          return null;
+        }
       }
 
       const candidateOnline = isUserOnline(candidate.id);
@@ -224,16 +239,18 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
       const distanceScore =
         distanceKm !== null ? Math.max(0, 20 - distanceKm) : 5;
       const incomingBonus = incomingRequestMap.has(candidate.id)
-        ? 25
+        ? 110
         : incomingLikeSet.has(candidate.id)
-          ? 30
+          ? 120
           : 0;
+      const onlineBonus = candidateOnline ? 65 : 0;
       const score =
         sharedInterests.length * 25 +
         (verified ? 15 : 0) +
         completeness +
         distanceScore +
         activity.bonusScore +
+        onlineBonus +
         incomingBonus;
       const compatibilityScore = Math.min(
         98,
@@ -292,5 +309,5 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
     .sort((a, b) => b.score - a.score);
 
   const sliced = ranked.slice(0, query.limit).map((r) => r.item);
-  return { items: sliced, totalEligible: ranked.length };
+  return { items: sliced, totalEligible: ranked.length, widerAvailableCount };
 }

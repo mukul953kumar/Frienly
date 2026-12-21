@@ -86,9 +86,23 @@ export default function SmartMatchHomePage() {
   const [isOnline, setIsOnline] = useState(true);
   const [onlineUsersCount, setOnlineUsersCount] = useState<number | null>(null);
   const [liveQueueCount, setLiveQueueCount] = useState<number>(0);
+  const [widerCount, setWiderCount] = useState(0);
+  const [keepWaitingLive, setKeepWaitingLive] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const liveResolvedRef = useRef(false);
   const autoMatchedRef = useRef(false);
+
+  const rawModePref =
+    filters.interestedIn ??
+    (mode === "friend"
+      ? user?.preferences?.friendInterestedIn?.[0]
+      : user?.preferences?.datingInterestedIn?.[0]);
+  const activeGenderPref =
+    rawModePref?.trim().toLowerCase() === "women"
+      ? "Women"
+      : rawModePref?.trim().toLowerCase() === "men"
+        ? "Men"
+        : "Everyone";
 
   function stopTimers() {
     if (timerRef.current) {
@@ -179,6 +193,8 @@ export default function SmartMatchHomePage() {
     setMatchPick(null);
     setLiveConversationId(null);
     setMatchError(null);
+    setWiderCount(0);
+    setKeepWaitingLive(false);
     setExcludedIds(readStoredSkips(user?.id, mode));
   }, [mode, user?.id]);
 
@@ -226,14 +242,18 @@ export default function SmartMatchHomePage() {
 
   async function runFallbackSmartMatch(
     nextExclude: string[],
-    activeFilters: DiscoveryFilters = filters
+    activeFilters: DiscoveryFilters = filters,
+    recyclePasses = false
   ) {
     try {
+      const targetPref = activeFilters.interestedIn ?? activeGenderPref;
       const qs = new URLSearchParams({
         ageMin: String(activeFilters.ageMin),
         ageMax: String(activeFilters.ageMax),
         maxDistanceKm: String(activeFilters.maxDistanceKm),
+        interestedIn: targetPref,
         ...(activeFilters.verifiedOnly ? { verifiedOnly: "true" } : {}),
+        ...(recyclePasses ? { recyclePasses: "true" } : {}),
         ...(nextExclude.length > 0 ? { exclude: nextExclude.join(",") } : {}),
       }).toString();
 
@@ -244,6 +264,7 @@ export default function SmartMatchHomePage() {
       if (typeof res.liveQueueCount === "number") {
         setLiveQueueCount(res.liveQueueCount);
       }
+      setWiderCount(res.widerAvailableCount ?? 0);
       if (liveResolvedRef.current) return;
       if (!res.pick) {
         const atMaxRange =
@@ -275,7 +296,8 @@ export default function SmartMatchHomePage() {
   function startSmartMatch(
     nextExclude: string[] = excludedIds,
     skipVerifyCheck = false,
-    overrideFilters?: DiscoveryFilters
+    overrideFilters?: DiscoveryFilters,
+    waitForever = false
   ) {
     if (phase === "scanning") return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -288,11 +310,14 @@ export default function SmartMatchHomePage() {
       return;
     }
     const activeFilters = overrideFilters ?? filters;
+    const targetPref = activeFilters.interestedIn ?? activeGenderPref;
     stopTimers();
     liveResolvedRef.current = false;
     setMatchPick(null);
     setLiveConversationId(null);
     setMatchError(null);
+    setWiderCount(0);
+    setKeepWaitingLive(waitForever);
     setPhase("scanning");
     setScanProgress(8);
 
@@ -307,6 +332,7 @@ export default function SmartMatchHomePage() {
         mode,
         ageMin: activeFilters.ageMin,
         ageMax: activeFilters.ageMax,
+        interestedIn: [targetPref],
         excludeIds: nextExclude,
       },
       (ack?: { error?: string; message?: string }) => {
@@ -332,6 +358,11 @@ export default function SmartMatchHomePage() {
     timerRef.current = setInterval(() => {
       if (liveResolvedRef.current) {
         stopTimers();
+        return;
+      }
+      if (waitForever) {
+        pct = Math.min(92, pct + 4);
+        setScanProgress(pct);
         return;
       }
       pct = Math.min(100, pct + 3);
@@ -412,14 +443,25 @@ export default function SmartMatchHomePage() {
   }
 
   function applyAndPersistFilters(next: DiscoveryFilters) {
+    const prevPref = activeGenderPref;
     setFilters(next);
+    if (next.interestedIn && next.interestedIn !== prevPref) {
+      resetSkippedIds();
+    }
     if (user) {
+      const genderPatch = next.interestedIn
+        ? mode === "friend"
+          ? { friendInterestedIn: [next.interestedIn] }
+          : { datingInterestedIn: [next.interestedIn] }
+        : {};
       void frienlyApi.profiles
         .updatePreferences({
           ageMin: next.ageMin,
           ageMax: next.ageMax,
           maxDistanceKm: next.maxDistanceKm,
+          ...genderPatch,
         })
+        .then(() => refreshUser(true))
         .catch(() => {});
     }
   }
@@ -579,17 +621,19 @@ export default function SmartMatchHomePage() {
             <button
               type="button"
               onClick={() => setFilterOpen(true)}
-              aria-label="Open age and distance filters"
+              aria-label="Open gender, age, and distance filters"
               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E8D7F0] bg-white px-3 py-1 text-[11px] font-semibold text-[#301B35] sm:text-xs"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#D978C7]" />
               <span>
+                <span className="text-[#D978C7]">{activeGenderPref}</span>
+                {" • "}
                 {filters.ageMin <= 18 && filters.ageMax >= 99
                   ? "Any age"
-                  : `${filters.ageMin}–${filters.ageMax} yrs`}{" "}
-                •{" "}
+                  : `${filters.ageMin}–${filters.ageMax} yrs`}
+                {" • "}
                 {filters.maxDistanceKm === 0
-                  ? "Any distance"
+                  ? "Any km"
                   : `${filters.maxDistanceKm} km`}
               </span>
             </button>
@@ -815,29 +859,38 @@ export default function SmartMatchHomePage() {
               <Users className="h-5 w-5" />
             </div>
             <h2 className="text-base font-bold text-[#301B35]">
-              No active users available right now
+              No active {activeGenderPref === "Everyone" ? "users" : activeGenderPref.toLowerCase()} available right now
             </h2>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#6D5E70]">
-              Everyone verified in this mode has already been seen or is offline.
-              Try again shortly or switch mode.
+              Everyone matching {activeGenderPref} in this mode has already been seen or is offline. You can wait in the live queue or review skipped profiles.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  resetSkippedIds();
-                  startSmartMatch([]);
-                }}
+                onClick={() => startSmartMatch([], false, undefined, true)}
                 className="min-h-[40px] rounded-full bg-[#D978C7] px-5 py-2 text-xs font-semibold text-white"
               >
-                Retry
+                Wait in Live Queue
               </button>
-              <Link
-                href="/matches"
-                className="inline-flex min-h-[40px] items-center rounded-full border border-[#E8D7F0] px-5 py-2 text-xs font-semibold text-[#301B35]"
+              <button
+                type="button"
+                onClick={() => {
+                  resetSkippedIds();
+                  setPhase("scanning");
+                  setScanProgress(60);
+                  void runFallbackSmartMatch([], filters, true);
+                }}
+                className="min-h-[40px] rounded-full border border-[#D978C7] bg-[#F4DFF0]/60 px-4 py-2 text-xs font-semibold text-[#301B35]"
               >
-                View Matches
-              </Link>
+                See Passed Again
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                className="min-h-[40px] rounded-full border border-[#E8D7F0] px-4 py-2 text-xs font-semibold text-[#301B35]"
+              >
+                Change Filters
+              </button>
             </div>
           </div>
         ) : phase === "empty" ? (
@@ -846,10 +899,14 @@ export default function SmartMatchHomePage() {
               <MapPin className="h-5 w-5" />
             </div>
             <h2 className="text-base font-bold text-[#301B35]">
-              No matches nearby right now.
+              {widerCount > 0 && filters.maxDistanceKm > 0
+                ? `${widerCount} compatible ${widerCount === 1 ? "person" : "people"} found further away`
+                : "No matches nearby right now."}
             </h2>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#6D5E70]">
-              Try widening your search radius or adjusting age filters.
+              {widerCount > 0 && filters.maxDistanceKm > 0
+                ? `Matches for ${activeGenderPref} are ready outside ${filters.maxDistanceKm} km. Expand distance or wait live.`
+                : `Try widening your distance or wait in live queue for ${activeGenderPref}.`}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {filters.maxDistanceKm > 0 && filters.maxDistanceKm < 50 && (
@@ -888,20 +945,17 @@ export default function SmartMatchHomePage() {
               )}
               <button
                 type="button"
-                onClick={() => setFilterOpen(true)}
-                className="min-h-[40px] rounded-full border border-[#E8D7F0] px-4 py-2 text-xs font-semibold text-[#301B35]"
+                onClick={() => startSmartMatch([], false, undefined, true)}
+                className="min-h-[40px] rounded-full border border-[#E8D7F0] bg-[#FBF5FA] px-4 py-2 text-xs font-semibold text-[#301B35]"
               >
-                Change Filters
+                Wait Live
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  resetSkippedIds();
-                  startSmartMatch([]);
-                }}
+                onClick={() => setFilterOpen(true)}
                 className="min-h-[40px] rounded-full border border-[#E8D7F0] px-4 py-2 text-xs font-semibold text-[#301B35]"
               >
-                Retry
+                Filters
               </button>
             </div>
           </div>
@@ -993,11 +1047,13 @@ export default function SmartMatchHomePage() {
                 <p className="mt-1 text-[11px] text-[#6D5E70]">
                   {phase === "live_opening"
                     ? "Opening your direct chat now."
-                    : scanProgress < 50
-                      ? liveQueueCount > 1
-                        ? `Live queue active (${liveQueueCount} searching right now)`
-                        : `Checking live queue in ${mode === "friend" ? "Make Friends" : "Find a Date"}`
-                      : "Checking active verified profiles nearby"}
+                    : keepWaitingLive
+                      ? `Waiting in live queue for ${activeGenderPref} • Compatible online users notified`
+                      : scanProgress < 50
+                        ? liveQueueCount > 1
+                          ? `Live queue active (${liveQueueCount} searching right now)`
+                          : `Checking live queue for ${activeGenderPref} in ${mode === "friend" ? "Make Friends" : "Find a Date"}`
+                        : `Checking verified ${activeGenderPref} profiles nearby`}
                 </p>
                 {phase === "live_opening" && liveConversationId && (
                   <button
@@ -1011,18 +1067,33 @@ export default function SmartMatchHomePage() {
                   </button>
                 )}
                 {phase === "scanning" && (
-                  <button
-                    type="button"
-                    aria-label="Cancel smart match"
-                    onClick={() => {
-                      stopTimers();
-                      getChatSocket().emit("smartmatch:leave");
-                      setPhase("idle");
-                    }}
-                    className="mt-3 min-h-[36px] rounded-full border border-[#E8D7F0] bg-white px-4 py-1.5 text-xs font-semibold text-[#301B35]"
-                  >
-                    Cancel
-                  </button>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopTimers();
+                        setKeepWaitingLive(false);
+                        getChatSocket().emit("smartmatch:leave");
+                        void runFallbackSmartMatch(excludedIds, filters);
+                      }}
+                      className="min-h-[36px] rounded-full bg-[#D978C7] px-4 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Show Profiles Now
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Cancel smart match"
+                      onClick={() => {
+                        stopTimers();
+                        setKeepWaitingLive(false);
+                        getChatSocket().emit("smartmatch:leave");
+                        setPhase("idle");
+                      }}
+                      className="min-h-[36px] rounded-full border border-[#E8D7F0] bg-white px-4 py-1.5 text-xs font-semibold text-[#301B35]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
@@ -1384,7 +1455,8 @@ export default function SmartMatchHomePage() {
       <FilterSheet
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        filters={filters}
+        mode={mode}
+        filters={{ ...filters, interestedIn: activeGenderPref }}
         onApply={applyAndPersistFilters}
       />
 

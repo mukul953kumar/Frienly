@@ -86,7 +86,7 @@ datingRouter.post(
 
     await prisma.like.upsert({
       where: { fromUserId_toUserId: { fromUserId, toUserId } },
-      update: { isPass },
+      update: { isPass, createdAt: new Date() },
       create: { fromUserId, toUserId, isPass },
     });
 

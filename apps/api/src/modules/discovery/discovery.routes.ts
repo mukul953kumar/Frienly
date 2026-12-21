@@ -34,6 +34,11 @@ const smartMatchQuerySchema = z.object({
     .enum(["true", "false"])
     .transform((v) => v === "true")
     .optional(),
+  interestedIn: z.string().max(60).optional(),
+  recyclePasses: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   exclude: z.string().optional(),
 });
 
@@ -55,6 +60,11 @@ discoveryRouter.get(
       .map((s) => s.trim())
       .filter((s) => z.string().uuid().safeParse(s).success);
 
+    const interestedInList = (query.interestedIn ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => ["Women", "Men", "Everyone", "women", "men", "everyone"].includes(s));
+
     const data = await findCandidates(req.auth!.userId, {
       mode: query.mode,
       limit: 1,
@@ -62,12 +72,15 @@ discoveryRouter.get(
       ageMax: query.ageMax,
       maxDistanceKm: query.maxDistanceKm,
       verifiedOnly: query.verifiedOnly,
+      interestedIn: interestedInList.length > 0 ? interestedInList : undefined,
+      recyclePasses: query.recyclePasses,
       excludeIds,
     });
 
     res.json({
       pick: data.items[0] ?? null,
       remainingCount: Math.max(0, data.totalEligible - 1),
+      widerAvailableCount: data.widerAvailableCount,
       onlineCount: getOnlineUserCount(),
       liveQueueCount: getLiveQueueCount(),
     });

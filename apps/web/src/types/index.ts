@@ -141,6 +141,7 @@ export interface DiscoveryFilters {
   ageMax: number;
   maxDistanceKm: number;
   verifiedOnly: boolean;
+  interestedIn?: string;
 }
 
 export interface NotificationItem {

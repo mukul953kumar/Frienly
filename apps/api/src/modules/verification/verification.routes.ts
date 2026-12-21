@@ -66,20 +66,19 @@ verificationRouter.post(
       ]);
 
     const opposite = oppositeGenderPreference(analysis.detectedGender);
-    const isFirstVerification = existingVerification?.livenessStatus !== "APPROVED";
-    const genderChanged = existingProfile?.gender !== analysis.detectedGender;
+    const isPendingGender = !existingProfile?.gender || existingProfile.gender === "Pending";
     const nextFriendPref =
-      isFirstVerification ||
-      genderChanged ||
-      isEveryonePreference(existingPrefs?.friendInterestedIn)
+      isPendingGender && isEveryonePreference(existingPrefs?.friendInterestedIn)
         ? opposite
-        : existingPrefs!.friendInterestedIn;
+        : existingPrefs?.friendInterestedIn?.length
+          ? existingPrefs.friendInterestedIn
+          : opposite;
     const nextDatingPref =
-      isFirstVerification ||
-      genderChanged ||
-      isEveryonePreference(existingPrefs?.datingInterestedIn)
+      isPendingGender && isEveryonePreference(existingPrefs?.datingInterestedIn)
         ? opposite
-        : existingPrefs!.datingInterestedIn;
+        : existingPrefs?.datingInterestedIn?.length
+          ? existingPrefs.datingInterestedIn
+          : opposite;
 
     const currentAvatar = existingPhotos[0]?.url?.replace(/^avatar:/, "") ?? "";
     const defaultAvatarId =

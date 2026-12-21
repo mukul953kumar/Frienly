@@ -36,6 +36,14 @@ test("genderMatchesPreference enforces mutual preference compatibility", () => {
     false
   );
   assert.equal(
+    genderMatchesPreference("Man", ["Women"], "Man", ["Everyone"]),
+    false
+  );
+  assert.equal(
+    genderMatchesPreference("Man", ["Men"], "Man", ["Men"]),
+    true
+  );
+  assert.equal(
     genderMatchesPreference("Non-binary", ["Everyone"], "Woman", ["Everyone"]),
     true
   );

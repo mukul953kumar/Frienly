@@ -72,6 +72,13 @@ interface AppStateContextValue {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
+function normalizeInterestedInLabel(raw?: string | null) {
+  const token = (raw ?? "").trim().toLowerCase();
+  if (token === "women" || token === "woman" || token === "female") return "Women";
+  if (token === "men" || token === "man" || token === "male") return "Men";
+  return "Everyone";
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -180,11 +187,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           }
         }
         if (res.user.preferences) {
+          const modePref =
+            (res.user.modes && !res.user.modes.friendEnabled && res.user.modes.datingEnabled
+              ? "dating"
+              : mode) === "friend"
+              ? res.user.preferences.friendInterestedIn?.[0]
+              : res.user.preferences.datingInterestedIn?.[0];
           setFilters((prev) => ({
             ...prev,
             ageMin: res.user.preferences!.ageMin,
             ageMax: res.user.preferences!.ageMax,
             maxDistanceKm: res.user.preferences!.maxDistanceKm,
+            interestedIn: normalizeInterestedInLabel(modePref),
           }));
         }
         if (res.notifications) {
@@ -210,8 +224,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setAuthLoading(false);
       }
     },
-    [refreshNotifications, refreshMatches, refreshChats]
+    [mode, refreshNotifications, refreshMatches, refreshChats]
   );
+
+  useEffect(() => {
+    if (!user?.preferences) return;
+    const raw =
+      mode === "friend"
+        ? user.preferences.friendInterestedIn?.[0]
+        : user.preferences.datingInterestedIn?.[0];
+    const normalized = normalizeInterestedInLabel(raw);
+    setFilters((prev) =>
+      prev.interestedIn === normalized
+        ? prev
+        : { ...prev, interestedIn: normalized }
+    );
+  }, [user, mode]);
 
   useEffect(() => {
     void refreshUser();

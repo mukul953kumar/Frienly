@@ -50,3 +50,7 @@ export function isUserOnline(userId: string) {
 export function getOnlineUserCount() {
   return onlineUserSockets.size;
 }
+
+export function getOnlineUserIds() {
+  return Array.from(onlineUserSockets.keys());
+}
