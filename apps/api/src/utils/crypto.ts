@@ -9,6 +9,17 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
+export async function verifyPasswordFlexible(password: string, hash: string) {
+  if (await verifyPassword(password, hash)) {
+    return true;
+  }
+  const trimmed = password.trim();
+  if (trimmed.length > 0 && trimmed !== password) {
+    return verifyPassword(trimmed, hash);
+  }
+  return false;
+}
+
 export function generateOtpCode() {
   return String(crypto.randomInt(100000, 1000000));
 }

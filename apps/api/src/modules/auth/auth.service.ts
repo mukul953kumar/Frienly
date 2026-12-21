@@ -6,7 +6,7 @@ import {
   generateSessionToken,
   hashPassword,
   sha256,
-  verifyPassword,
+  verifyPasswordFlexible,
 } from "../../utils/crypto";
 import { oppositeGenderPreference } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
@@ -403,9 +403,13 @@ export async function loginUser(
       "Sign in with Google for this account"
     );
   }
-  const ok = await verifyPassword(input.password, user.passwordHash);
+  const ok = await verifyPasswordFlexible(input.password, user.passwordHash);
   if (!ok) {
-    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid credentials");
+    throw new AppError(
+      401,
+      "INVALID_CREDENTIALS",
+      "Incorrect email or password. Check for typos or use Forgot password."
+    );
   }
 
   const session = await createSession(user.id, meta);
@@ -523,7 +527,10 @@ export async function changeUserPassword(
     if (!input.currentPassword) {
       throw new AppError(400, "CURRENT_PASSWORD_REQUIRED", "Enter current password");
     }
-    const ok = await verifyPassword(input.currentPassword, user.passwordHash);
+    const ok = await verifyPasswordFlexible(
+      input.currentPassword,
+      user.passwordHash
+    );
     if (!ok) {
       throw new AppError(401, "INVALID_CREDENTIALS", "Current password is incorrect");
     }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { FrienlyLogo, InterestChip, ModeSwitcher } from "@/components/ui-primitives";
 import { frienlyApi } from "@/lib/api";
 import { useAppState } from "@/lib/app-state";
@@ -11,6 +11,11 @@ import { INTEREST_OPTIONS } from "@/lib/constants";
 
 declare global {
   interface Window {
+    PasswordCredential?: new (data: {
+      id: string;
+      password: string;
+      name?: string;
+    }) => Credential;
     google?: {
       accounts?: {
         id?: {
@@ -67,8 +72,22 @@ export default function AuthPage() {
   const [registerVerificationToken, setRegisterVerificationToken] = useState<string | null>(null);
   const [resetVerificationToken, setResetVerificationToken] = useState<string | null>(null);
   const [forgotMode, setForgotMode] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function saveBrowserCredential(id: string, secret: string, name?: string) {
+    if (typeof window === "undefined") return;
+    try {
+      const CredCtor = window.PasswordCredential;
+      if (CredCtor && navigator.credentials?.store) {
+        await navigator.credentials.store(
+          new CredCtor({ id, password: secret, name: name || id })
+        );
+      }
+    } catch {
+    }
+  }
 
   useEffect(() => {
     void frienlyApi.auth
@@ -186,23 +205,29 @@ export default function AuthPage() {
     }
   }
 
-  async function handleResetPassword(e: React.FormEvent) {
+  async function handleResetPassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    const fd = new FormData(e.currentTarget);
+    const nextEmail = String(fd.get("email") ?? email).trim();
+    const nextPass = String(fd.get("password") ?? password);
     setSubmitting(true);
     try {
       await frienlyApi.auth.resetPassword({
-        email: email.trim(),
+        email: nextEmail,
         ...(resetVerificationToken
           ? { verificationToken: resetVerificationToken }
           : { otpCode: otpCode.trim() }),
-        newPassword: password,
+        newPassword: nextPass,
       });
+      await saveBrowserCredential(nextEmail, nextPass);
       setOtpCode("");
       setResetVerificationToken(null);
-      setPassword("");
+      setPassword(nextPass);
+      setEmail(nextEmail);
+      setShowPassword(false);
       setForgotMode(false);
-      showToast("Password updated. Please sign in.");
+      showToast("Password updated. Tap Sign In to continue.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset password");
     } finally {
@@ -210,12 +235,20 @@ export default function AuthPage() {
     }
   }
 
-  async function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    const fd = new FormData(e.currentTarget);
+    const targetEmail = String(fd.get("email") ?? email).trim();
+    const targetPass = String(fd.get("password") ?? password);
     setSubmitting(true);
     try {
-      await frienlyApi.auth.login(email, password);
+      const res = await frienlyApi.auth.login(targetEmail, targetPass);
+      await saveBrowserCredential(
+        targetEmail,
+        targetPass,
+        res.user.profile?.displayName ?? targetEmail
+      );
       await refreshUser();
       showToast("Welcome back");
       router.push("/");
@@ -226,7 +259,7 @@ export default function AuthPage() {
     }
   }
 
-  async function handleRegister(e: React.FormEvent) {
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
@@ -261,11 +294,12 @@ export default function AuthPage() {
           return;
         }
       } else {
+        const trimmedEmail = email.trim();
         await frienlyApi.auth.register({
-          email,
+          email: trimmedEmail,
           password,
           dob,
-          displayName,
+          displayName: displayName.trim(),
           ...(interestedIn !== "Auto" ? { interestedIn: [interestedIn] } : {}),
           friendEnabled,
           datingEnabled,
@@ -276,6 +310,7 @@ export default function AuthPage() {
               ? { otpCode: otpCode.trim() }
               : {}),
         });
+        await saveBrowserCredential(trimmedEmail, password, displayName.trim());
       }
 
       const chosen = INTEREST_OPTIONS.filter((i) =>
@@ -327,6 +362,7 @@ export default function AuthPage() {
               setAuthTab("login");
               setGoogleIdToken(null);
               setForgotMode(false);
+              setShowPassword(false);
               setOtpCode("");
               setRegisterVerificationToken(null);
               setResetVerificationToken(null);
@@ -345,6 +381,7 @@ export default function AuthPage() {
             onClick={() => {
               setAuthTab("register");
               setForgotMode(false);
+              setShowPassword(false);
               setOtpCode("");
               setRegisterVerificationToken(null);
               setResetVerificationToken(null);
@@ -374,7 +411,13 @@ export default function AuthPage() {
 
         {authTab === "login" ? (
           forgotMode ? (
-            <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
+            <form
+              key="reset-form"
+              method="post"
+              autoComplete="on"
+              onSubmit={handleResetPassword}
+              className="mt-5 space-y-4"
+            >
               <div>
                 <div className="flex items-center justify-between">
                   <label htmlFor="reset-email" className="text-xs font-semibold text-[#301B35]">
@@ -397,7 +440,9 @@ export default function AuthPage() {
                 <div className="mt-1 flex gap-2">
                   <input
                     id="reset-email"
+                    name="email"
                     type="email"
+                    autoComplete="username"
                     required
                     readOnly={Boolean(resetVerificationToken)}
                     value={email}
@@ -464,16 +509,28 @@ export default function AuthPage() {
                 <label htmlFor="reset-pass" className="text-xs font-semibold text-[#301B35]">
                   New Password (min 8 characters)
                 </label>
-                <input
-                  id="reset-pass"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-                />
+                <div className="relative mt-1">
+                  <input
+                    id="reset-pass"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-2xl border border-[#E8D7F0] bg-white py-3 pr-11 pl-4 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute inset-y-0 right-3 flex items-center text-[#8A7C8D] hover:text-[#301B35]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -499,14 +556,22 @@ export default function AuthPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleLogin} className="mt-5 space-y-4">
+            <form
+              key="login-form"
+              method="post"
+              autoComplete="on"
+              onSubmit={handleLogin}
+              className="mt-5 space-y-4"
+            >
               <div>
                 <label htmlFor="login-email" className="text-xs font-semibold text-[#301B35]">
                   Email
                 </label>
                 <input
                   id="login-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -525,6 +590,7 @@ export default function AuthPage() {
                     onClick={() => {
                       setForgotMode(true);
                       setPassword("");
+                      setShowPassword(false);
                       setOtpCode("");
                       setError(null);
                     }}
@@ -533,15 +599,27 @@ export default function AuthPage() {
                     Forgot password?
                   </button>
                 </div>
-                <input
-                  id="login-pass"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-3 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-                />
+                <div className="relative mt-1">
+                  <input
+                    id="login-pass"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-2xl border border-[#E8D7F0] bg-white py-3 pr-11 pl-4 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute inset-y-0 right-3 flex items-center text-[#8A7C8D] hover:text-[#301B35]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -555,14 +633,22 @@ export default function AuthPage() {
             </form>
           )
         ) : (
-          <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
+          <form
+            key="register-form"
+            method="post"
+            autoComplete="on"
+            onSubmit={handleRegister}
+            className="mt-5 space-y-3.5"
+          >
             <div>
               <label htmlFor="reg-name" className="text-xs font-semibold text-[#301B35]">
                 Display Name
               </label>
               <input
                 id="reg-name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -595,7 +681,9 @@ export default function AuthPage() {
                   <div className="mt-1 flex gap-2">
                     <input
                       id="reg-email"
+                      name="email"
                       type="email"
+                      autoComplete="username"
                       required
                       readOnly={Boolean(registerVerificationToken)}
                       value={email}
@@ -660,16 +748,28 @@ export default function AuthPage() {
                   <label htmlFor="reg-pass" className="text-xs font-semibold text-[#301B35]">
                     Password (min 8 characters)
                   </label>
-                  <input
-                    id="reg-pass"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Create a strong password"
-                    className="mt-1 w-full rounded-2xl border border-[#E8D7F0] bg-white px-4 py-2.5 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
-                  />
+                  <div className="relative mt-1">
+                    <input
+                      id="reg-pass"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Create a strong password"
+                      className="w-full rounded-2xl border border-[#E8D7F0] bg-white py-2.5 pr-11 pl-4 text-sm text-[#301B35] outline-none focus:border-[#D978C7]"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute inset-y-0 right-3 flex items-center text-[#8A7C8D] hover:text-[#301B35]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
               </>
             )}

@@ -5,6 +5,7 @@ import {
   hashPassword,
   sha256,
   verifyPassword,
+  verifyPasswordFlexible,
 } from "./crypto";
 
 test("calculateAge enforces exact 18+ birthday boundary", () => {
@@ -24,6 +25,7 @@ test("hashPassword and verifyPassword validate credentials", async () => {
   assert.notEqual(hash, "SecretPass123");
   assert.equal(await verifyPassword("SecretPass123", hash), true);
   assert.equal(await verifyPassword("WrongPass", hash), false);
+  assert.equal(await verifyPasswordFlexible(" SecretPass123 ", hash), true);
 });
 
 test("sha256 hashes deterministically", () => {
