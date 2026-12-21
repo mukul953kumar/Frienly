@@ -45,6 +45,38 @@ const QUICK_ICEBREAKERS = [
 
 const QUICK_REACTIONS = ["👋 Hey!", "😄 Haha", "✨ Nice!", "☕ Same!"];
 
+function mergeMessage(
+  list: ChatMessage[],
+  incoming: ChatMessage,
+  replaceTempId?: string
+): ChatMessage[] {
+  const withoutIncomingDupes = list.filter((m) => m.id !== incoming.id);
+  if (replaceTempId && withoutIncomingDupes.some((m) => m.id === replaceTempId)) {
+    return withoutIncomingDupes.map((m) =>
+      m.id === replaceTempId ? incoming : m
+    );
+  }
+  if (!replaceTempId) {
+    const matchingTempIdx = withoutIncomingDupes.findIndex(
+      (m) =>
+        m.id.startsWith("temp-") &&
+        m.senderId === incoming.senderId &&
+        m.body === incoming.body
+    );
+    if (matchingTempIdx !== -1) {
+      return withoutIncomingDupes.map((m, idx) =>
+        idx === matchingTempIdx ? incoming : m
+      );
+    }
+  }
+  if (list.some((m) => m.id === incoming.id)) {
+    return withoutIncomingDupes.length < list.length
+      ? [...withoutIncomingDupes, incoming]
+      : list;
+  }
+  return [...withoutIncomingDupes, incoming];
+}
+
 function ChatsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -146,9 +178,7 @@ function ChatsContent() {
 
     const onMessageNew = (msg: ChatMessage) => {
       if (msg.conversationId === activeId) {
-        setMessagesForThread(activeId, (prev) =>
-          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
-        );
+        setMessagesForThread(activeId, (prev) => mergeMessage(prev, msg));
         if (msg.senderId !== user.id) {
           void frienlyApi.chats.markRead(activeId);
           if (typeof document !== "undefined" && document.hidden) {
@@ -479,7 +509,7 @@ function ChatsContent() {
     if (!activeThread || !rawText.trim() || !user || endedByPeer) return;
     const text = rawText.trim();
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const optimistic: ChatMessage = {
       id: tempId,
       conversationId: activeThread.id,
@@ -511,7 +541,7 @@ function ChatsContent() {
           if (ack?.ok && ack.message) {
             const saved = ack.message;
             setMessagesForThread(activeThread.id, (prev) =>
-              prev.map((m) => (m.id === tempId ? saved : m))
+              mergeMessage(prev, saved, tempId)
             );
           } else if (ack?.error) {
             setMessagesForThread(activeThread.id, (prev) =>
@@ -527,7 +557,7 @@ function ChatsContent() {
     try {
       const res = await frienlyApi.chats.send(activeThread.id, text);
       setMessagesForThread(activeThread.id, (prev) =>
-        prev.map((m) => (m.id === tempId ? res.message : m))
+        mergeMessage(prev, res.message, tempId)
       );
     } catch (err) {
       setMessagesForThread(activeThread.id, (prev) =>
