@@ -1,21 +1,27 @@
 "use client";
 
+import { useId } from "react";
 import Link from "next/link";
 import { Check, Heart, Lock, Sparkles, Users } from "lucide-react";
 import type { AppMode } from "@/types";
 
 export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const gradId = useId();
   const iconDim =
-    size === "lg" ? "h-10 w-10" : size === "sm" ? "h-7 w-7" : "h-8 w-8";
+    size === "lg"
+      ? "h-11 w-11"
+      : size === "sm"
+        ? "h-8 w-8"
+        : "h-9 w-9 sm:h-10 sm:w-10";
   const textSize =
     size === "lg"
-      ? "text-2xl"
+      ? "text-2xl sm:text-[26px]"
       : size === "sm"
-        ? "text-lg"
-        : "text-xl md:text-2xl";
+        ? "text-xl"
+        : "text-[22px] sm:text-2xl";
 
   return (
-    <span className="inline-flex items-center gap-2 select-none">
+    <span className="inline-flex items-center gap-2.5 select-none">
       <svg
         viewBox="0 0 128 128"
         fill="none"
@@ -24,7 +30,7 @@ export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
       >
         <defs>
           <linearGradient
-            id="frienlyWordmarkGrad"
+            id={gradId}
             x1="12"
             y1="8"
             x2="118"
@@ -36,7 +42,7 @@ export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
             <stop offset="100%" stopColor="#8E3D89" />
           </linearGradient>
         </defs>
-        <rect width="128" height="128" rx="34" fill="url(#frienlyWordmarkGrad)" />
+        <rect width="128" height="128" rx="34" fill={`url(#${gradId})`} />
         <path
           d="M64 26C41.9 26 24 42.3 24 62.5C24 72.1 28.1 80.8 34.8 87.3L30.2 101.6C29.4 104 31.8 106.2 34.1 105.1L48.7 98.1C53.5 99.6 58.6 100.4 64 100.4C86.1 100.4 104 83.4 104 62.5C104 42.3 86.1 26 64 26Z"
           fill="#FFFFFF"

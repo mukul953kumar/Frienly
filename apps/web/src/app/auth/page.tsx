@@ -354,7 +354,7 @@ export default function AuthPage() {
               App Tour
             </Link>
             <span className="rounded-full bg-[#F4DFF0] px-3 py-1 text-xs font-semibold text-[#D978C7]">
-              100% Free
+              18+ Verified
             </span>
           </div>
         </div>

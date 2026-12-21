@@ -17,51 +17,51 @@ const TOUR_SLIDES = [
   {
     id: 1,
     image: "/tour/slide-1.jpg",
-    badge: "100% Free Forever",
-    title: "Zero Paywalls. Zero Subscriptions.",
+    badge: "Thoughtful Connections",
+    title: "Meet people nearby, without pressure",
     description:
-      "Every core feature on Frienly is completely free — unlimited Smart Matches, likes, and live chats with no hidden fees.",
-    highlights: ["Free Smart Match", "Free Messaging", "No Paid Boosts"],
+      "Connect for genuine friendships or meaningful dates at your own pace. Matching and messaging stay open to everyone without paid tiers.",
+    highlights: ["Friends & Dating", "Open Access", "No Paid Tiers"],
     icon: Sparkles,
   },
   {
     id: 2,
     image: "/tour/slide-2.jpg",
-    badge: "Two Dedicated Modes",
-    title: "Make Friends or Find a Date",
+    badge: "Clear Intentions",
+    title: "Two separate spaces, your exact filters",
     description:
-      "Keep platonic friendships and dating clearly separated with strict gender and age preferences that always respect your choice.",
-    highlights: ["Make Friends", "Find a Date", "Strict Gender Filter"],
+      "Keep platonic friendships and dating clearly separated. Choose your gender and age preferences once — discovery always follows what you select.",
+    highlights: ["Make Friends", "Find a Date", "Strict Preferences"],
     icon: Users,
   },
   {
     id: 3,
     image: "/tour/slide-3.jpg",
-    badge: "Private AI Verification",
-    title: "Real People Behind Cute Avatars",
+    badge: "Liveness Verified",
+    title: "Real people, private selfies",
     description:
-      "A quick private live selfie check stops fake accounts and bots. Your selfie is never shown publicly — your profile uses fun cartoon avatars.",
-    highlights: ["Selfie Liveness Check", "Selfie Never Public", "Cartoon Avatars"],
+      "A quick camera check confirms every account is a real adult. Your selfie stays private for verification only — profiles use cartoon avatars.",
+    highlights: ["Private Selfie Check", "Cartoon Avatars", "Fewer Bots"],
     icon: ShieldCheck,
   },
   {
     id: 4,
     image: "/tour/slide-4.jpg",
-    badge: "Instant Live Matching",
-    title: "Direct Chat When You Both Match",
+    badge: "Live Matching",
+    title: "Real-time chat when both are ready",
     description:
-      "When two compatible people are online together, Smart Match pairs you in real time and opens direct chat with smart icebreakers.",
-    highlights: ["Live Online Queue", "1-Tap Chat Invites", "Instant Thread"],
+      "When two compatible members are online together, Frienly pairs you directly and opens a quiet conversation with thoughtful icebreakers.",
+    highlights: ["Online Queue", "Direct Chat", "Thoughtful Prompts"],
     icon: MessageCircleHeart,
   },
   {
     id: 5,
     image: "/tour/slide-5.jpg",
-    badge: "Safety & Control",
-    title: "Approximate Location & Full Control",
+    badge: "Privacy & Control",
+    title: "Your location and comfort come first",
     description:
-      "Exact GPS coordinates are never shared publicly. Save chats only when both of you agree, and pause, block, or report anytime.",
-    highlights: ["Fuzzed GPS Privacy", "Mutual Save Chats", "24/7 Safety Tools"],
+      "Exact GPS coordinates are never shared with anyone. Chats save permanently only when both people agree, with block and report one tap away.",
+    highlights: ["Approximate Distance", "Mutual Save Chat", "Report & Block"],
     icon: HeartHandshake,
   },
 ];
@@ -84,12 +84,7 @@ export function OnboardingTour() {
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-between px-4 pt-3 pb-5 sm:px-5 sm:py-6">
       <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <FrienlyLogo size="md" />
-          <span className="rounded-full bg-[#36B982]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#1D7A54]">
-            100% Free
-          </span>
-        </div>
+        <FrienlyLogo size="md" />
         <div className="flex items-center gap-2">
           {!isLast && (
             <Link
@@ -212,8 +207,7 @@ export function OnboardingTour() {
               href="/auth?tab=register"
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E083CE] to-[#C85FB5] py-3 text-sm font-semibold text-white shadow-[0_8px_22px_-6px_rgba(217,120,199,0.7)] transition hover:opacity-95"
             >
-              <Sparkles className="h-4 w-4" />
-              Create Free Account
+              Get Started
             </Link>
             <Link
               href="/auth"
