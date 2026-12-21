@@ -7,9 +7,9 @@ import type { Server as SocketServer } from "socket.io";
 import { env } from "./config/env";
 import { adminRouter } from "./modules/admin/admin.routes";
 import { authRouter } from "./modules/auth/auth.routes";
-import { datingRouter } from "./modules/dating/dating.routes";
+import { createDatingRouter } from "./modules/dating/dating.routes";
 import { discoveryRouter } from "./modules/discovery/discovery.routes";
-import { friendsRouter } from "./modules/friends/friends.routes";
+import { createFriendsRouter } from "./modules/friends/friends.routes";
 import { createMessagesRouter } from "./modules/messages/messages.routes";
 import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { profilesRouter } from "./modules/profiles/profiles.routes";
@@ -90,8 +90,8 @@ export function createApp(getIo: () => SocketServer | null = () => null) {
 
   app.use("/api/v1/auth", apiLimiter, authRouter);
   app.use("/api/v1/profiles", apiLimiter, profilesRouter);
-  app.use("/api/v1/friends", apiLimiter, friendsRouter);
-  app.use("/api/v1/dating", apiLimiter, datingRouter);
+  app.use("/api/v1/friends", apiLimiter, createFriendsRouter(getIo));
+  app.use("/api/v1/dating", apiLimiter, createDatingRouter(getIo));
   app.use("/api/v1/conversations", messageLimiter, createMessagesRouter(getIo));
   app.use("/api/v1/notifications", apiLimiter, notificationsRouter);
   app.use("/api/v1/admin", apiLimiter, adminRouter);

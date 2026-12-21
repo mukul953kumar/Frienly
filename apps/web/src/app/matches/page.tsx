@@ -287,9 +287,16 @@ export default function MatchesPage() {
                       );
                       showToast("Friend connected!");
                       try {
-                        await frienlyApi.friends.respond(req.id, "ACCEPT");
+                        const res = await frienlyApi.friends.respond(
+                          req.id,
+                          "ACCEPT"
+                        );
                         void refreshMatches();
                         void refreshChats();
+                        if (res.conversationId) {
+                          showToast("Connected! Opening chat...");
+                          router.push(`/chats?thread=${res.conversationId}`);
+                        }
                       } catch {
                         setIncomingRequests(snapshot);
                         showToast("Could not accept request");

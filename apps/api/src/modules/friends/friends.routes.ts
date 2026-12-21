@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Server as SocketServer } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { requireAuth, type AuthenticatedRequest } from "../../middleware/auth";
@@ -12,10 +13,12 @@ import {
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
+import { isUserOnline } from "../../utils/presence";
 
-export const friendsRouter = Router();
+export function createFriendsRouter(getIo: () => SocketServer | null = () => null) {
+  const friendsRouter = Router();
 
-friendsRouter.use(requireAuth);
+  friendsRouter.use(requireAuth);
 
 const createRequestSchema = z.object({
   receiverId: z.string().uuid(),
@@ -195,6 +198,13 @@ friendsRouter.patch(
       return { request: updated, friendship, conversationId: conversation.id };
     }, { timeout: 20000, maxWait: 10000 });
 
+    if (isUserOnline(existing.senderId)) {
+      getIo()?.to(`user:${existing.senderId}`).emit("match:direct_open", {
+        conversationId: result.conversationId,
+        mode: "friend",
+      });
+    }
+
     res.json(result);
   }
 );
@@ -272,3 +282,8 @@ friendsRouter.delete("/:friendshipId", async (req: AuthenticatedRequest, res) =>
   });
   res.json({ disconnected: true });
 });
+
+  return friendsRouter;
+}
+
+export const friendsRouter = createFriendsRouter();

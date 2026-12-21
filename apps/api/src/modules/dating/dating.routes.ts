@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Server as SocketServer } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { requireAuth, type AuthenticatedRequest } from "../../middleware/auth";
@@ -12,10 +13,12 @@ import {
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
+import { isUserOnline } from "../../utils/presence";
 
-export const datingRouter = Router();
+export function createDatingRouter(getIo: () => SocketServer | null = () => null) {
+  const datingRouter = Router();
 
-datingRouter.use(requireAuth);
+  datingRouter.use(requireAuth);
 
 const likeSchema = z.object({
   toUserId: z.string().uuid(),
@@ -149,6 +152,13 @@ datingRouter.post(
     }, { timeout: 20000, maxWait: 10000 });
 
     void maybeSendOfflineWakeupEmail(toUserId, "DATING_MATCH").catch(() => {});
+
+    if (isUserOnline(toUserId)) {
+      getIo()?.to(`user:${toUserId}`).emit("match:direct_open", {
+        conversationId: outcome.conversationId,
+        mode: "dating",
+      });
+    }
 
     res.status(201).json({
       matched: true,
@@ -360,3 +370,8 @@ datingRouter.delete("/matches/:matchId", async (req: AuthenticatedRequest, res) 
   });
   res.json({ unmatched: true });
 });
+
+  return datingRouter;
+}
+
+export const datingRouter = createDatingRouter();

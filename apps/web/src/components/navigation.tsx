@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -19,6 +19,8 @@ import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
 import { FrienlyLogo } from "@/components/ui-primitives";
+import { flashTabNotice, playMatchChime } from "@/lib/notify";
+import { getChatSocket } from "@/lib/socket";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -295,6 +297,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     pendingNavHref,
     setPendingNavHref,
     refreshChats,
+    refreshMatches,
+    showToast,
     conversations,
     incomingRequests,
   } = useAppState();
@@ -305,6 +309,41 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pendingReqCount = incomingRequests.length;
   const [leavingChat, setLeavingChat] = useState(false);
   const isAuthRoute = pathname.startsWith("/auth");
+
+  useEffect(() => {
+    if (!user || isAuthRoute) return;
+    const socket = getChatSocket();
+    const onDirectOpen = (payload: {
+      conversationId?: string;
+      mode?: "friend" | "dating";
+    }) => {
+      if (!payload?.conversationId) return;
+      void refreshChats();
+      void refreshMatches();
+      if (activeLiveChat || pathname.startsWith("/chats")) return;
+      playMatchChime();
+      flashTabNotice("New live match! Opening chat...");
+      showToast(
+        payload.mode === "dating"
+          ? "It's a match! Opening chat..."
+          : "You matched! Opening chat..."
+      );
+      router.push(`/chats?thread=${payload.conversationId}`);
+    };
+    socket.on("match:direct_open", onDirectOpen);
+    return () => {
+      socket.off("match:direct_open", onDirectOpen);
+    };
+  }, [
+    user,
+    isAuthRoute,
+    activeLiveChat,
+    pathname,
+    refreshChats,
+    refreshMatches,
+    showToast,
+    router,
+  ]);
 
   function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
     if (activeLiveChat) {

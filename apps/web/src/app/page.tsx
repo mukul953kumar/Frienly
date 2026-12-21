@@ -202,7 +202,7 @@ export default function SmartMatchHomePage() {
       showToast(`Live match with ${payload.pick.displayName}! Opening chat...`);
       setTimeout(() => {
         router.push(`/chats?thread=${payload.conversationId}`);
-      }, 650);
+      }, 250);
     };
 
     const onPresenceUpdate = (payload: {
@@ -328,20 +328,20 @@ export default function SmartMatchHomePage() {
       }
     );
 
-    let pct = 8;
+    let pct = 4;
     timerRef.current = setInterval(() => {
       if (liveResolvedRef.current) {
         stopTimers();
         return;
       }
-      pct = Math.min(100, pct + 8);
+      pct = Math.min(100, pct + 3);
       setScanProgress(pct);
       if (pct >= 100) {
         stopTimers();
         socket.emit("smartmatch:leave");
         void runFallbackSmartMatch(nextExclude, activeFilters);
       }
-    }, 280);
+    }, 250);
   }
 
   useEffect(() => {
@@ -435,7 +435,21 @@ export default function SmartMatchHomePage() {
     try {
       if (mode === "friend") {
         if (matchPick.incomingRequestId) {
-          await frienlyApi.friends.respond(matchPick.incomingRequestId, "ACCEPT");
+          const res = await frienlyApi.friends.respond(
+            matchPick.incomingRequestId,
+            "ACCEPT"
+          );
+          void refreshChats();
+          if (res.conversationId) {
+            playMatchChime();
+            flashTabNotice(`Connected with ${matchPick.displayName}!`);
+            showToast(`Connected with ${matchPick.displayName}! Opening chat...`);
+            rememberSkippedId(matchPick.id);
+            setPhase("idle");
+            setMatchPick(null);
+            router.push(`/chats?thread=${res.conversationId}`);
+            return;
+          }
           showToast(`Connected with ${matchPick.displayName}!`);
         } else {
           await frienlyApi.friends.sendRequest(matchPick.id);
@@ -444,6 +458,19 @@ export default function SmartMatchHomePage() {
       } else {
         const res = await frienlyApi.dating.likeOrPass(matchPick.id, false);
         if (res.matched) {
+          void refreshChats();
+          if (res.conversationId) {
+            playMatchChime();
+            flashTabNotice(`Matched with ${matchPick.displayName}!`);
+            showToast(
+              `It's a match with ${matchPick.displayName}! Opening chat...`
+            );
+            rememberSkippedId(matchPick.id);
+            setPhase("idle");
+            setMatchPick(null);
+            router.push(`/chats?thread=${res.conversationId}`);
+            return;
+          }
           setCelebrationMatch({
             name: matchPick.displayName,
             photo: peerAvatar,
