@@ -571,6 +571,7 @@ export default function SmartMatchHomePage() {
     : DEFAULT_AVATAR;
   const expandedDistance =
     filters.maxDistanceKm < 25 ? 25 : Math.min(50, filters.maxDistanceKm + 25);
+  const isDating = mode === "dating";
 
   if (authLoading) {
     return (
@@ -610,15 +611,25 @@ export default function SmartMatchHomePage() {
                   ? "border-[#36B982]/40 bg-[#36B982]/10 text-[#1D7A54]"
                   : gpsState === "denied" || gpsState === "unavailable"
                     ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-[#E8D7F0] bg-white text-[#301B35]"
+                    : isDating
+                      ? "border-[#FECDD3] bg-white text-[#301B35]"
+                      : "border-[#E8D7F0] bg-white text-[#301B35]"
               }`}
             >
               {gpsState === "locating" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D978C7]" />
+                <Loader2
+                  className={`h-3.5 w-3.5 animate-spin ${
+                    isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                  }`}
+                />
               ) : gpsState === "saved" ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#36B982]" />
               ) : (
-                <Navigation className="h-3.5 w-3.5 text-[#D978C7]" />
+                <Navigation
+                  className={`h-3.5 w-3.5 ${
+                    isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                  }`}
+                />
               )}
               <span>
                 {gpsState === "locating"
@@ -635,11 +646,19 @@ export default function SmartMatchHomePage() {
               type="button"
               onClick={() => setFilterOpen(true)}
               aria-label="Open gender, age, and distance filters"
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E8D7F0] bg-white px-3 py-1 text-[11px] font-semibold text-[#301B35] sm:text-xs"
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border bg-white px-3 py-1 text-[11px] font-semibold text-[#301B35] sm:text-xs ${
+                isDating ? "border-[#FECDD3]" : "border-[#E8D7F0]"
+              }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#D978C7]" />
+              <SlidersHorizontal
+                className={`h-3.5 w-3.5 ${
+                  isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                }`}
+              />
               <span>
-                <span className="text-[#D978C7]">{activeGenderPref}</span>
+                <span className={isDating ? "text-[#E11D48]" : "text-[#D978C7]"}>
+                  {activeGenderPref}
+                </span>
                 {" • "}
                 {filters.ageMin <= 18 && filters.ageMax >= 99
                   ? "Any age"
@@ -973,7 +992,11 @@ export default function SmartMatchHomePage() {
             </div>
           </div>
         ) : phase === "scanning" || phase === "live_opening" || phase === "result" ? (
-          <div className="mx-auto max-w-md rounded-[28px] border border-[#E8D7F0] bg-white p-4 shadow-xs sm:p-5">
+          <div
+            className={`mx-auto max-w-md rounded-[28px] border bg-white p-4 shadow-xs sm:p-5 ${
+              isDating ? "border-[#FECDD3]" : "border-[#E8D7F0]"
+            }`}
+          >
             {phase === "live_opening" && (
               <div className="mb-3 flex justify-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#36B982]/15 px-3 py-1 text-[11px] font-bold text-[#1D7A54]">
@@ -986,9 +1009,11 @@ export default function SmartMatchHomePage() {
             <div className="flex items-center justify-center gap-2.5 sm:gap-3">
               <div className="flex min-w-0 flex-col items-center">
                 <div
-                  className={`h-16 w-16 overflow-hidden rounded-full border-4 border-[#D978C7] bg-[#F4DFF0] p-0.5 shadow-sm sm:h-20 sm:w-20 ${
-                    phase === "scanning" ? "animate-pulse" : ""
-                  }`}
+                  className={`h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-sm sm:h-20 sm:w-20 ${
+                    isDating
+                      ? "border-[#F43F5E] bg-[#FFE4E6]"
+                      : "border-[#D978C7] bg-[#F4DFF0]"
+                  } ${phase === "scanning" ? "animate-pulse" : ""}`}
                 >
                   <img
                     src={myAvatarUrl}
@@ -1002,20 +1027,46 @@ export default function SmartMatchHomePage() {
               </div>
 
               <div className="flex w-20 flex-col items-center gap-1 sm:w-24">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F4DFF0] text-[#D978C7]">
-                  <Heart
-                    className={`h-4 w-4 ${
-                      phase !== "scanning" ? "fill-[#D978C7]" : "animate-pulse"
+                <div
+                  className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                    isDating
+                      ? "bg-[#FFE4E6] text-[#E11D48]"
+                      : "bg-[#F4DFF0] text-[#D978C7]"
+                  }`}
+                >
+                  {isDating ? (
+                    <Heart
+                      className={`h-4 w-4 ${
+                        phase !== "scanning" ? "fill-[#E11D48]" : "animate-pulse"
+                      }`}
+                    />
+                  ) : (
+                    <Sparkles
+                      className={`h-4 w-4 ${
+                        phase === "scanning" ? "animate-pulse" : ""
+                      }`}
+                    />
+                  )}
+                </div>
+                <div
+                  className={`h-2 w-full overflow-hidden rounded-full ${
+                    isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
+                  }`}
+                >
+                  <div
+                    style={{ width: `${scanProgress}%` }}
+                    className={`h-full rounded-full bg-gradient-to-r transition-all duration-150 ${
+                      isDating
+                        ? "from-[#FB7185] to-[#9F1239]"
+                        : "from-[#D978C7] to-[#301B35]"
                     }`}
                   />
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#F4DFF0]">
-                  <div
-                    style={{ width: `${scanProgress}%` }}
-                    className="h-full rounded-full bg-gradient-to-r from-[#D978C7] to-[#301B35] transition-all duration-150"
-                  />
-                </div>
-                <span className="text-[11px] font-bold text-[#D978C7]">
+                <span
+                  className={`text-[11px] font-bold ${
+                    isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                  }`}
+                >
                   {phase !== "scanning" && matchPick?.compatibilityScore
                     ? `${matchPick.compatibilityScore}% Match`
                     : `${scanProgress}%`}
@@ -1024,10 +1075,14 @@ export default function SmartMatchHomePage() {
 
               <div className="flex min-w-0 flex-col items-center">
                 <div
-                  className={`h-16 w-16 overflow-hidden rounded-full border-4 bg-[#F4DFF0] p-0.5 shadow-sm transition-all sm:h-20 sm:w-20 ${
+                  className={`h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-sm transition-all sm:h-20 sm:w-20 ${
+                    isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
+                  } ${
                     phase !== "scanning"
                       ? "border-[#36B982]"
-                      : "animate-pulse border-[#E8D7F0]"
+                      : isDating
+                        ? "animate-pulse border-[#FECDD3]"
+                        : "animate-pulse border-[#E8D7F0]"
                   }`}
                 >
                   <img
@@ -1111,9 +1166,19 @@ export default function SmartMatchHomePage() {
               </div>
             ) : (
               <div className="mt-4 space-y-3.5">
-                <div className="relative flex flex-col items-center rounded-3xl bg-gradient-to-br from-[#FBF5FA] via-[#F9ECF7] to-[#F4DFF0] p-4 text-center shadow-2xs">
+                <div
+                  className={`relative flex flex-col items-center rounded-3xl bg-gradient-to-br p-4 text-center shadow-2xs ${
+                    isDating
+                      ? "from-[#FFF5F7] via-[#FFEBEF] to-[#FFE4E6]"
+                      : "from-[#FBF5FA] via-[#F9ECF7] to-[#F4DFF0]"
+                  }`}
+                >
                   <div className="relative">
-                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-md ring-2 ring-[#D978C7]/30">
+                    <div
+                      className={`h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-md ring-2 ${
+                        isDating ? "ring-[#FB7185]/40" : "ring-[#D978C7]/30"
+                      }`}
+                    >
                       <img
                         src={pickAvatarUrl}
                         alt={matchPick.displayName}
@@ -1121,7 +1186,13 @@ export default function SmartMatchHomePage() {
                       />
                     </div>
                     {matchPick.compatibilityScore && (
-                      <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#D978C7] to-[#B756A7] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                      <span
+                        className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs ${
+                          isDating
+                            ? "from-[#FB7185] to-[#E11D48]"
+                            : "from-[#D978C7] to-[#B756A7]"
+                        }`}
+                      >
                         {matchPick.compatibilityScore}% Match
                       </span>
                     )}
@@ -1220,7 +1291,11 @@ export default function SmartMatchHomePage() {
                     type="button"
                     disabled={busyAction}
                     onClick={() => void handleConnectOrLike()}
-                    className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D978C7] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+                    className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-60 ${
+                      isDating
+                        ? "bg-gradient-to-r from-[#FB7185] to-[#E11D48]"
+                        : "bg-[#D978C7]"
+                    }`}
                   >
                     {busyAction ? (
                       "Sending..."
@@ -1274,9 +1349,33 @@ export default function SmartMatchHomePage() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col gap-2.5">
-            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[28px] border-2 border-[#E8D7F0] bg-gradient-to-b from-white via-[#FDF7FC] to-[#F6E1F2] px-4 py-3.5 text-center shadow-[0_14px_34px_-16px_rgba(217,120,199,0.5)] sm:p-4">
-              <div className="pointer-events-none absolute -top-12 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#D978C7]/15 blur-2xl" />
+            <div
+              className={`relative flex flex-1 flex-col justify-center overflow-hidden rounded-[28px] border-2 bg-gradient-to-b px-4 py-3.5 text-center transition-colors sm:p-4 ${
+                isDating
+                  ? "border-[#FECDD3] from-white via-[#FFF5F7] to-[#FFE4E6] shadow-[0_14px_34px_-16px_rgba(244,63,94,0.35)]"
+                  : "border-[#E8D7F0] from-white via-[#FDF7FC] to-[#F6E1F2] shadow-[0_14px_34px_-16px_rgba(217,120,199,0.5)]"
+              }`}
+            >
+              <div
+                className={`pointer-events-none absolute -top-12 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full blur-2xl ${
+                  isDating ? "bg-[#FB7185]/20" : "bg-[#D978C7]/15"
+                }`}
+              />
               <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-xs ${
+                    isDating
+                      ? "bg-[#FFE4E6] text-[#BE123C]"
+                      : "bg-[#F4DFF0] text-[#7A3573]"
+                  }`}
+                >
+                  {isDating ? (
+                    <Heart className="h-3 w-3 fill-[#E11D48] text-[#E11D48]" />
+                  ) : (
+                    <Users className="h-3 w-3 text-[#D978C7]" />
+                  )}
+                  {isDating ? "Dating Mode" : "Friend Mode"}
+                </span>
                 {isIdentityVerified ? (
                   <>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#301B35] shadow-xs">
@@ -1305,9 +1404,21 @@ export default function SmartMatchHomePage() {
               </div>
 
               <div className="relative mx-auto flex h-28 w-44 items-center justify-center">
-                <div className="absolute h-26 w-26 animate-pulse rounded-full border border-[#D978C7]/35" />
-                <div className="absolute h-20 w-20 rounded-full border border-[#D978C7]/50" />
-                <div className="absolute top-4 left-2 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#F4DFF0] opacity-85 shadow-sm">
+                <div
+                  className={`absolute h-26 w-26 animate-pulse rounded-full border ${
+                    isDating ? "border-[#FB7185]/40" : "border-[#D978C7]/35"
+                  }`}
+                />
+                <div
+                  className={`absolute h-20 w-20 rounded-full border ${
+                    isDating ? "border-[#F43F5E]/55" : "border-[#D978C7]/50"
+                  }`}
+                />
+                <div
+                  className={`absolute top-4 left-2 h-8 w-8 overflow-hidden rounded-full border-2 border-white opacity-85 shadow-sm ${
+                    isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
+                  }`}
+                >
                   <img
                     src={resolveAvatarUrl("female-2") || DEFAULT_AVATAR}
                     alt=""
@@ -1315,7 +1426,11 @@ export default function SmartMatchHomePage() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="absolute right-2 bottom-4 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#E8D7F0] opacity-85 shadow-sm">
+                <div
+                  className={`absolute right-2 bottom-4 h-8 w-8 overflow-hidden rounded-full border-2 border-white opacity-85 shadow-sm ${
+                    isDating ? "bg-[#FECDD3]" : "bg-[#E8D7F0]"
+                  }`}
+                >
                   <img
                     src={resolveAvatarUrl("male-2") || DEFAULT_AVATAR}
                     alt=""
@@ -1323,40 +1438,70 @@ export default function SmartMatchHomePage() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/30">
+                <div
+                  className={`relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white shadow-md ring-4 ${
+                    isDating
+                      ? "bg-[#FFE4E6] ring-[#FB7185]/35"
+                      : "bg-[#F4DFF0] ring-[#D978C7]/30"
+                  }`}
+                >
                   <img
                     src={myAvatarUrl}
                     alt={user.profile?.displayName ?? "You"}
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <span className="absolute top-1.5 right-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#E58CD5] to-[#B756A7] text-white shadow-xs">
-                  <Sparkles className="h-3 w-3" />
+                <span
+                  className={`absolute top-1.5 right-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-xs ${
+                    isDating
+                      ? "from-[#FB7185] to-[#E11D48]"
+                      : "from-[#E58CD5] to-[#B756A7]"
+                  }`}
+                >
+                  {isDating ? (
+                    <Heart className="h-3 w-3 fill-white" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
                 </span>
-                <span className="absolute bottom-1.5 left-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#D978C7] shadow-xs">
+                <span
+                  className={`absolute bottom-1.5 left-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs ${
+                    isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                  }`}
+                >
                   {mode === "friend" ? (
                     <UserPlus className="h-3 w-3" />
                   ) : (
-                    <Heart className="h-3 w-3 fill-[#D978C7]" />
+                    <Sparkles className="h-3 w-3" />
                   )}
                 </span>
               </div>
 
               <h1 className="mt-1.5 text-base font-extrabold text-[#301B35] sm:text-lg">
-                {mode === "friend" ? "Smart Friend Match" : "Smart Dating Match"}
+                {isDating ? "Find Your Date Match" : "Smart Friend Match"}
               </h1>
               <p className="mx-auto mt-0.5 max-w-xs text-[11px] leading-snug text-[#6D5E70]">
-                Find someone compatible and start chatting.
+                {isDating
+                  ? "Discover genuine romantic connections near you."
+                  : "Find compatible people to chat and hang out."}
               </p>
 
               <button
                 type="button"
                 disabled={!isOnline}
                 onClick={() => startSmartMatch()}
-                className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E083CE] to-[#C85FB5] py-2.5 text-sm font-semibold text-white shadow-[0_8px_22px_-6px_rgba(217,120,199,0.7)] transition hover:opacity-95 active:scale-[0.99] disabled:opacity-50"
+                className={`mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r py-2.5 text-sm font-semibold text-white transition hover:opacity-95 active:scale-[0.99] disabled:opacity-50 ${
+                  isDating
+                    ? "from-[#FB7185] to-[#E11D48] shadow-[0_8px_22px_-6px_rgba(225,29,72,0.55)]"
+                    : "from-[#E083CE] to-[#C85FB5] shadow-[0_8px_22px_-6px_rgba(217,120,199,0.7)]"
+                }`}
               >
-                <Sparkles className="h-4 w-4" />
-                Start Smart Match
+                {isDating ? (
+                  <Heart className="h-4 w-4 fill-white" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {isDating ? "Start Date Match" : "Start Friend Match"}
               </button>
               <div className="mt-2 inline-flex self-center items-center justify-center gap-2 rounded-full bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#301B35] shadow-xs">
                 <span className="relative flex h-2 w-2 shrink-0">
@@ -1386,11 +1531,25 @@ export default function SmartMatchHomePage() {
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 href="/matches"
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E8D7F0] bg-gradient-to-br from-white to-[#FDF4FB] p-3 shadow-2xs transition hover:border-[#D978C7]"
+                className={`flex items-center justify-between gap-2 rounded-2xl border bg-gradient-to-br p-3 shadow-2xs transition ${
+                  isDating
+                    ? "border-[#FECDD3] from-white to-[#FFF1F2] hover:border-[#E11D48]"
+                    : "border-[#E8D7F0] from-white to-[#FDF4FB] hover:border-[#D978C7]"
+                }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#F4DFF0] text-[#D978C7]">
-                    <Users className="h-4 w-4" />
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
+                      isDating
+                        ? "bg-[#FFE4E6] text-[#E11D48]"
+                        : "bg-[#F4DFF0] text-[#D978C7]"
+                    }`}
+                  >
+                    {isDating ? (
+                      <Heart className="h-4 w-4 fill-[#E11D48]" />
+                    ) : (
+                      <Users className="h-4 w-4" />
+                    )}
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm leading-tight font-extrabold text-[#301B35]">

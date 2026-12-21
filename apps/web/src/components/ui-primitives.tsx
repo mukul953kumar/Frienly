@@ -92,11 +92,16 @@ export function ModeSwitcher({
   mode: AppMode;
   onChange: (mode: AppMode) => void;
 }) {
+  const isDating = mode === "dating";
   return (
     <div
       role="tablist"
       aria-label="Connection mode"
-      className="grid grid-cols-2 rounded-full border border-[#E8D7F0]/80 bg-[#F4DFF0] p-1 shadow-2xs"
+      className={`grid grid-cols-2 rounded-full border p-1 shadow-2xs transition-colors ${
+        isDating
+          ? "border-[#FECDD3] bg-[#FFE4E6]"
+          : "border-[#E8D7F0]/80 bg-[#F4DFF0]"
+      }`}
     >
       <button
         type="button"
@@ -105,7 +110,7 @@ export function ModeSwitcher({
         onClick={() => onChange("friend")}
         className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
           mode === "friend"
-            ? "bg-white text-[#301B35] shadow-xs"
+            ? "bg-white text-[#301B35] shadow-xs ring-1 ring-[#D978C7]/35"
             : "text-[#8A7C8D] hover:text-[#301B35]"
         }`}
       >
@@ -123,15 +128,13 @@ export function ModeSwitcher({
         onClick={() => onChange("dating")}
         className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
           mode === "dating"
-            ? "bg-white text-[#301B35] shadow-xs"
+            ? "bg-gradient-to-r from-[#FB7185] to-[#E11D48] text-white shadow-sm"
             : "text-[#8A7C8D] hover:text-[#301B35]"
         }`}
       >
         <Heart
           className={`h-3.5 w-3.5 ${
-            mode === "dating"
-              ? "fill-[#D978C7] text-[#D978C7]"
-              : "text-[#8A7C8D]"
+            mode === "dating" ? "fill-white text-white" : "text-[#8A7C8D]"
           }`}
         />
         Find a Date
