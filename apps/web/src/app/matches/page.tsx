@@ -178,43 +178,49 @@ export default function MatchesPage() {
         </div>
       </div>
 
-      <section className="flex items-center gap-5 px-4 md:px-6">
+      <section className="grid grid-cols-2 gap-3 px-4 md:px-6">
         <button
           type="button"
           onClick={() => setFilterMode((f) => (f === "dating" ? "all" : "dating"))}
-          className="flex flex-col items-center gap-1.5"
+          className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition ${
+            filterMode === "dating"
+              ? "border-[#D978C7] bg-gradient-to-br from-white to-[#F4DFF0] shadow-xs"
+              : "border-[#E8D7F0] bg-white hover:border-[#D978C7]/60"
+          }`}
         >
-          <div
-            className={`flex h-15 w-15 items-center justify-center rounded-full border-2 p-1 transition ${
-              filterMode === "dating"
-                ? "border-[#D978C7] bg-[#F4DFF0]"
-                : "border-[#E8D7F0] bg-white"
-            }`}
-          >
-            <Heart className="h-6 w-6 fill-[#D978C7] text-[#D978C7]" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F4DFF0]">
+            <Heart className="h-5 w-5 fill-[#D978C7] text-[#D978C7]" />
           </div>
-          <span className="text-xs font-semibold text-[#301B35]">
-            Dating <span className="text-[#D978C7]">{datingCount}</span>
-          </span>
+          <div>
+            <p className="text-base leading-tight font-extrabold text-[#301B35]">
+              {datingCount}
+            </p>
+            <p className="text-[11px] font-semibold text-[#8A7C8D]">
+              Dating Matches
+            </p>
+          </div>
         </button>
 
         <button
           type="button"
           onClick={() => setFilterMode((f) => (f === "friend" ? "all" : "friend"))}
-          className="flex flex-col items-center gap-1.5"
+          className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition ${
+            filterMode === "friend"
+              ? "border-[#D978C7] bg-gradient-to-br from-white to-[#F4DFF0] shadow-xs"
+              : "border-[#E8D7F0] bg-white hover:border-[#D978C7]/60"
+          }`}
         >
-          <div
-            className={`flex h-15 w-15 items-center justify-center rounded-full border-2 p-1 transition ${
-              filterMode === "friend"
-                ? "border-[#D978C7] bg-[#F4DFF0]"
-                : "border-[#E8D7F0] bg-white"
-            }`}
-          >
-            <MessageCircle className="h-6 w-6 fill-[#D978C7]/25 text-[#D978C7]" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E8D7F0]/70">
+            <MessageCircle className="h-5 w-5 fill-[#D978C7]/25 text-[#D978C7]" />
           </div>
-          <span className="text-xs font-semibold text-[#301B35]">
-            Friends <span className="text-[#D978C7]">{friendCount}</span>
-          </span>
+          <div>
+            <p className="text-base leading-tight font-extrabold text-[#301B35]">
+              {friendCount}
+            </p>
+            <p className="text-[11px] font-semibold text-[#8A7C8D]">
+              Friends
+            </p>
+          </div>
         </button>
       </section>
 

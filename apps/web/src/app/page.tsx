@@ -623,7 +623,8 @@ export default function SmartMatchHomePage() {
           <LoadingSkeleton variant="card" />
         ) : !user ? (
           <div className="flex flex-1 flex-col gap-2.5">
-            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-[0_12px_30px_-16px_rgba(217,120,199,0.45)] sm:p-4">
+            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[28px] border-2 border-[#E8D7F0] bg-gradient-to-b from-white via-[#FDF7FC] to-[#F6E1F2] px-4 py-3.5 text-center shadow-[0_14px_34px_-16px_rgba(217,120,199,0.5)] sm:p-4">
+              <div className="pointer-events-none absolute -top-12 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#D978C7]/15 blur-2xl" />
               <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#301B35] shadow-xs">
                   <ShieldCheck className="h-3 w-3 text-[#36B982]" />
@@ -637,20 +638,36 @@ export default function SmartMatchHomePage() {
                 </span>
               </div>
 
-              <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-                <div className="absolute inset-0 animate-pulse rounded-full border border-[#D978C7]/30" />
-                <div className="absolute inset-3 rounded-full border border-[#D978C7]/45" />
-                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/25">
+              <div className="relative mx-auto flex h-28 w-44 items-center justify-center">
+                <div className="absolute h-26 w-26 animate-pulse rounded-full border border-[#D978C7]/35" />
+                <div className="absolute h-20 w-20 rounded-full border border-[#D978C7]/50" />
+                <div className="absolute top-4 left-2 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#F4DFF0] opacity-85 shadow-sm">
+                  <img
+                    src={resolveAvatarUrl("female-2") || DEFAULT_AVATAR}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="absolute right-2 bottom-4 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#E8D7F0] opacity-85 shadow-sm">
+                  <img
+                    src={resolveAvatarUrl("male-2") || DEFAULT_AVATAR}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/30">
                   <img
                     src={myAvatarUrl}
                     alt="Frienly avatar preview"
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <span className="absolute top-0.5 right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#D978C7] text-white shadow-xs">
+                <span className="absolute top-1.5 right-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#E58CD5] to-[#B756A7] text-white shadow-xs">
                   <Sparkles className="h-3 w-3" />
                 </span>
-                <span className="absolute bottom-0.5 left-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#D978C7] shadow-xs">
+                <span className="absolute bottom-1.5 left-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#D978C7] shadow-xs">
                   {mode === "friend" ? (
                     <UserPlus className="h-3 w-3" />
                   ) : (
@@ -1146,7 +1163,8 @@ export default function SmartMatchHomePage() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col gap-2.5">
-            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-[0_12px_30px_-16px_rgba(217,120,199,0.45)] sm:p-4">
+            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[28px] border-2 border-[#E8D7F0] bg-gradient-to-b from-white via-[#FDF7FC] to-[#F6E1F2] px-4 py-3.5 text-center shadow-[0_14px_34px_-16px_rgba(217,120,199,0.5)] sm:p-4">
+              <div className="pointer-events-none absolute -top-12 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#D978C7]/15 blur-2xl" />
               <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
                 {isIdentityVerified ? (
                   <>
@@ -1175,20 +1193,36 @@ export default function SmartMatchHomePage() {
                 )}
               </div>
 
-              <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-                <div className="absolute inset-0 animate-pulse rounded-full border border-[#D978C7]/30" />
-                <div className="absolute inset-3 rounded-full border border-[#D978C7]/45" />
-                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/25">
+              <div className="relative mx-auto flex h-28 w-44 items-center justify-center">
+                <div className="absolute h-26 w-26 animate-pulse rounded-full border border-[#D978C7]/35" />
+                <div className="absolute h-20 w-20 rounded-full border border-[#D978C7]/50" />
+                <div className="absolute top-4 left-2 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#F4DFF0] opacity-85 shadow-sm">
+                  <img
+                    src={resolveAvatarUrl("female-2") || DEFAULT_AVATAR}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="absolute right-2 bottom-4 h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-[#E8D7F0] opacity-85 shadow-sm">
+                  <img
+                    src={resolveAvatarUrl("male-2") || DEFAULT_AVATAR}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/30">
                   <img
                     src={myAvatarUrl}
                     alt={user.profile?.displayName ?? "You"}
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <span className="absolute top-0.5 right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#D978C7] text-white shadow-xs">
+                <span className="absolute top-1.5 right-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#E58CD5] to-[#B756A7] text-white shadow-xs">
                   <Sparkles className="h-3 w-3" />
                 </span>
-                <span className="absolute bottom-0.5 left-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#D978C7] shadow-xs">
+                <span className="absolute bottom-1.5 left-10 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#D978C7] shadow-xs">
                   {mode === "friend" ? (
                     <UserPlus className="h-3 w-3" />
                   ) : (
@@ -1241,10 +1275,10 @@ export default function SmartMatchHomePage() {
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 href="/matches"
-                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E8D7F0] bg-white p-2.5 transition hover:border-[#D978C7]"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E8D7F0] bg-gradient-to-br from-white to-[#FDF4FB] p-3 shadow-2xs transition hover:border-[#D978C7]"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F4DFF0] text-[#D978C7]">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#F4DFF0] text-[#D978C7]">
                     <Users className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
@@ -1256,41 +1290,46 @@ export default function SmartMatchHomePage() {
                     </p>
                   </div>
                 </div>
-                {incomingRequests.length > 0 && (
+                {incomingRequests.length > 0 ? (
                   <span className="shrink-0 rounded-full bg-[#D978C7] px-2 py-0.5 text-[10px] font-bold text-white">
                     {incomingRequests.length} new
                   </span>
+                ) : (
+                  <span className="text-xs font-bold text-[#D978C7]">→</span>
                 )}
               </Link>
 
               <Link
                 href="/chats"
-                className="flex items-center gap-2 rounded-2xl border border-[#E8D7F0] bg-white p-2.5 transition hover:border-[#D978C7]"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-[#E8D7F0] bg-gradient-to-br from-white to-[#F7F1FC] p-3 shadow-2xs transition hover:border-[#D978C7]"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8D7F0] text-[#301B35]">
-                  <MessageCircle className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm leading-tight font-extrabold text-[#301B35]">
-                    {conversations.length}
-                  </p>
-                  <p className="truncate text-[11px] font-medium text-[#6D5E70]">
-                    Saved Chats
-                  </p>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#E8D7F0] text-[#301B35]">
+                    <MessageCircle className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm leading-tight font-extrabold text-[#301B35]">
+                      {conversations.length}
+                    </p>
+                    <p className="truncate text-[11px] font-medium text-[#6D5E70]">
+                      Saved Chats
+                    </p>
+                  </div>
                 </div>
+                <span className="text-xs font-bold text-[#8A7C8D]">→</span>
               </Link>
             </div>
 
-            <div className="rounded-2xl border border-[#E8D7F0] bg-white px-3.5 py-2.5">
+            <div className="rounded-2xl border border-[#E8D7F0] bg-white px-3.5 py-3 shadow-2xs">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold text-[#301B35]">
                   Your Matching Signals
                 </p>
                 <Link
                   href="/profile"
-                  className="text-[11px] font-semibold text-[#D978C7]"
+                  className="rounded-full bg-[#F4DFF0] px-2.5 py-0.5 text-[10px] font-bold text-[#301B35] hover:bg-[#D978C7] hover:text-white"
                 >
-                  Edit →
+                  Edit
                 </Link>
               </div>
               {userInterests.length > 0 ? (

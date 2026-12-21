@@ -191,22 +191,28 @@ export function BottomNavigation() {
               aria-current={active ? "page" : undefined}
               className={`relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 transition-all ${
                 active
-                  ? "bg-[#F4DFF0] text-[#301B35]"
+                  ? "bg-gradient-to-r from-[#DF7FCA] to-[#C85FB5] text-white shadow-[0_6px_16px_-4px_rgba(217,120,199,0.75)]"
                   : "text-[#6D5E70] hover:text-[#301B35]"
               }`}
             >
               <Icon
-                className={`h-4.5 w-4.5 ${active ? "text-[#D978C7]" : ""}`}
+                className={`h-4.5 w-4.5 ${active ? "text-white" : ""}`}
               />
               <span
                 className={`text-[10px] leading-none font-semibold ${
-                  active ? "text-[#301B35]" : "text-[#6D5E70]"
+                  active ? "text-white" : "text-[#6D5E70]"
                 }`}
               >
                 {label}
               </span>
               {badge > 0 && (
-                <span className="absolute top-1 right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D978C7] px-1 text-[9px] font-bold text-white">
+                <span
+                  className={`absolute top-1 right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ${
+                    active
+                      ? "bg-white text-[#C85FB5]"
+                      : "bg-[#D978C7] text-white"
+                  }`}
+                >
                   {badge > 9 ? "9+" : badge}
                 </span>
               )}

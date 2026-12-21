@@ -234,8 +234,8 @@ export default function ProfilePage() {
         </div>
       ) : (
         <div className="space-y-5 px-4 md:px-6">
-          <section className="flex items-center gap-4 rounded-3xl border border-[#E8D7F0] bg-white p-4">
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-[#D978C7]">
+          <section className="flex items-center gap-4 rounded-3xl border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] p-4 shadow-[0_10px_28px_-16px_rgba(217,120,199,0.45)]">
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-[#D978C7] ring-4 ring-white shadow-sm">
               <img
                 src={resolveAvatarUrl(selectedAvatarId) || DEFAULT_AVATAR}
                 alt={displayName}

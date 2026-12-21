@@ -299,7 +299,7 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-between px-5 py-8">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-between px-4 py-6 sm:px-5 sm:py-8">
       <div>
         <div className="flex items-center justify-between">
           <FrienlyLogo size="lg" />
@@ -308,7 +308,19 @@ export default function AuthPage() {
           </span>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 rounded-full bg-[#F4DFF0] p-1">
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {["AI Selfie Verified", "Cartoon Avatars", "Zero Paywalls"].map((tag) => (
+            <span
+              key={tag}
+              className="rounded-full border border-[#E8D7F0] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#6D5E70]"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-[28px] border border-[#E8D7F0] bg-white p-4 shadow-[0_14px_34px_-18px_rgba(217,120,199,0.45)] sm:p-5">
+          <div className="grid grid-cols-2 rounded-full bg-[#F4DFF0] p-1">
           <button
             type="button"
             onClick={() => {
@@ -775,13 +787,14 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-3.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E083CE] to-[#C85FB5] py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_-6px_rgba(217,120,199,0.65)] disabled:opacity-50"
             >
               {submitting ? "Creating account..." : "Create Account"}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         )}
+        </div>
       </div>
 
       <p className="mt-8 flex items-center justify-center gap-1.5 text-xs text-[#8A7C8D]">
