@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  CheckCheck,
   Flag,
   Lock,
   PhoneOff,
@@ -562,6 +563,15 @@ function ChatsContent() {
 
   const sharedInterests =
     liveThread?.id === activeThread?.id ? liveThread?.sharedInterests ?? [] : [];
+  const personalizedIcebreakers =
+    sharedInterests.length > 0
+      ? [
+          ...sharedInterests
+            .slice(0, 2)
+            .map((tag) => `✨ We both like ${tag} — what got you into it?`),
+          ...QUICK_ICEBREAKERS.slice(0, 2),
+        ]
+      : QUICK_ICEBREAKERS;
 
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] flex-col md:min-h-[100dvh]">
@@ -869,12 +879,12 @@ function ChatsContent() {
                     </p>
                     {!endedByPeer && (
                       <div className="flex flex-wrap justify-center gap-1.5">
-                        {QUICK_ICEBREAKERS.map((prompt) => (
+                        {personalizedIcebreakers.map((prompt) => (
                           <button
                             key={prompt}
                             type="button"
                             onClick={() => void sendBody(prompt)}
-                            className="rounded-full border border-[#E8D7F0] bg-white px-3 py-1.5 text-xs font-medium text-[#301B35] transition hover:border-[#D978C7]"
+                            className="rounded-full border border-[#E8D7F0] bg-white px-3 py-1.5 text-xs font-medium text-[#301B35] shadow-2xs transition hover:border-[#D978C7]"
                           >
                             {prompt}
                           </button>
@@ -891,19 +901,25 @@ function ChatsContent() {
                         className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                       >
                         <div
-                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm ${
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-[0_2px_8px_rgba(48,27,53,0.05)] ${
                             isMine
-                              ? "rounded-br-sm bg-[#D978C7] text-white"
+                              ? "rounded-br-sm bg-gradient-to-br from-[#DF82CD] to-[#CA66B8] text-white"
                               : "rounded-bl-sm border border-[#E8D7F0] bg-white text-[#301B35]"
                           }`}
                         >
                           {msg.body}
                         </div>
-                        <span className="mt-1 px-1 text-[10px] text-[#8A7C8D]">
+                        <span className="mt-1 inline-flex items-center gap-1 px-1 text-[10px] text-[#8A7C8D]">
                           {new Date(msg.createdAt).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
+                          {isMine &&
+                            (msg.readAt ? (
+                              <CheckCheck className="h-3 w-3 text-[#36B982]" />
+                            ) : (
+                              <Check className="h-3 w-3 text-[#8A7C8D]" />
+                            ))}
                         </span>
                       </div>
                     );

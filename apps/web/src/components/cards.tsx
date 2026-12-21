@@ -29,7 +29,7 @@ export function MatchCard({
 
   return (
     <div className="space-y-1.5">
-      <div className="relative overflow-hidden rounded-[24px] border-2 border-[#D978C7]/45 bg-white shadow-xs">
+      <div className="relative overflow-hidden rounded-[24px] border-2 border-[#D978C7]/45 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
         <div className="relative aspect-[3/4] w-full overflow-hidden">
           <img src={photo} alt={name} className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#301B35]/85 via-transparent to-transparent" />

@@ -623,7 +623,7 @@ export default function SmartMatchHomePage() {
           <LoadingSkeleton variant="card" />
         ) : !user ? (
           <div className="flex flex-1 flex-col gap-2.5">
-            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-xs sm:p-4">
+            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-[0_12px_30px_-16px_rgba(217,120,199,0.45)] sm:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#301B35] shadow-xs">
                   <ShieldCheck className="h-3 w-3 text-[#36B982]" />
@@ -638,9 +638,9 @@ export default function SmartMatchHomePage() {
               </div>
 
               <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-                <div className="absolute inset-0 rounded-full border border-[#D978C7]/25" />
-                <div className="absolute inset-3 rounded-full border border-[#D978C7]/40" />
-                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-sm ring-3 ring-[#D978C7]/30">
+                <div className="absolute inset-0 animate-pulse rounded-full border border-[#D978C7]/30" />
+                <div className="absolute inset-3 rounded-full border border-[#D978C7]/45" />
+                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/25">
                   <img
                     src={myAvatarUrl}
                     alt="Frienly avatar preview"
@@ -983,15 +983,22 @@ export default function SmartMatchHomePage() {
               </div>
             ) : (
               <div className="mt-4 space-y-3.5">
-                <div className="relative flex flex-col items-center rounded-3xl bg-gradient-to-br from-[#FBF5FA] to-[#F4DFF0] p-4 text-center">
-                  <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-md">
-                    <img
-                      src={pickAvatarUrl}
-                      alt={matchPick.displayName}
-                      className="h-full w-full object-cover"
-                    />
+                <div className="relative flex flex-col items-center rounded-3xl bg-gradient-to-br from-[#FBF5FA] via-[#F9ECF7] to-[#F4DFF0] p-4 text-center shadow-2xs">
+                  <div className="relative">
+                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-white shadow-md ring-2 ring-[#D978C7]/30">
+                      <img
+                        src={pickAvatarUrl}
+                        alt={matchPick.displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    {matchPick.compatibilityScore && (
+                      <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#D978C7] to-[#B756A7] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        {matchPick.compatibilityScore}% Match
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-2.5 flex items-center gap-1.5">
+                  <div className="mt-4 flex items-center gap-1.5">
                     <h2 className="text-lg font-bold text-[#301B35]">
                       {matchPick.displayName}, {matchPick.age}
                     </h2>
@@ -1006,7 +1013,7 @@ export default function SmartMatchHomePage() {
                       : ""}
                   </p>
                   <span
-                    className={`mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold ${
+                    className={`mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold shadow-2xs ${
                       matchPick.isOnline ? "text-[#1D7A54]" : "text-[#6D5E70]"
                     }`}
                   >
@@ -1020,9 +1027,14 @@ export default function SmartMatchHomePage() {
                 </div>
 
                 {matchPick.bio && (
-                  <p className="text-xs leading-relaxed text-[#301B35]">
-                    {matchPick.bio}
-                  </p>
+                  <div className="rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA]/70 px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wide text-[#8A7C8D] uppercase">
+                      About {matchPick.displayName}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#301B35]">
+                      {matchPick.bio}
+                    </p>
+                  </div>
                 )}
 
                 {matchPick.interests.length > 0 && (
@@ -1037,16 +1049,23 @@ export default function SmartMatchHomePage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-1.5">
-                  {matchPick.reasons.map((reason) => (
-                    <span
-                      key={reason}
-                      className="rounded-full bg-[#F4DFF0] px-2.5 py-1 text-[11px] font-semibold text-[#301B35]"
-                    >
-                      {reason}
-                    </span>
-                  ))}
-                </div>
+                {matchPick.reasons.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold tracking-wide text-[#8A7C8D] uppercase">
+                      Why you matched
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {matchPick.reasons.map((reason) => (
+                        <span
+                          key={reason}
+                          className="rounded-full bg-[#F4DFF0] px-2.5 py-1 text-[11px] font-semibold text-[#301B35]"
+                        >
+                          {reason}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-2">
                   <button
@@ -1127,7 +1146,7 @@ export default function SmartMatchHomePage() {
           </div>
         ) : (
           <div className="flex flex-1 flex-col gap-2.5">
-            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-xs sm:p-4">
+            <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-[#E8D7F0] bg-gradient-to-br from-white via-[#FBF5FA] to-[#F4DFF0] px-4 py-3 text-center shadow-[0_12px_30px_-16px_rgba(217,120,199,0.45)] sm:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
                 {isIdentityVerified ? (
                   <>
@@ -1157,9 +1176,9 @@ export default function SmartMatchHomePage() {
               </div>
 
               <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-                <div className="absolute inset-0 rounded-full border border-[#D978C7]/25" />
-                <div className="absolute inset-3 rounded-full border border-[#D978C7]/40" />
-                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-sm ring-3 ring-[#D978C7]/30">
+                <div className="absolute inset-0 animate-pulse rounded-full border border-[#D978C7]/30" />
+                <div className="absolute inset-3 rounded-full border border-[#D978C7]/45" />
+                <div className="relative z-10 h-16 w-16 overflow-hidden rounded-full border-3 border-white bg-[#F4DFF0] shadow-md ring-4 ring-[#D978C7]/25">
                   <img
                     src={myAvatarUrl}
                     alt={user.profile?.displayName ?? "You"}
@@ -1189,7 +1208,7 @@ export default function SmartMatchHomePage() {
                 type="button"
                 disabled={!isOnline}
                 onClick={() => startSmartMatch()}
-                className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#D978C7] py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99] disabled:opacity-50"
+                className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E083CE] to-[#C85FB5] py-2.5 text-sm font-semibold text-white shadow-[0_8px_22px_-6px_rgba(217,120,199,0.7)] transition hover:opacity-95 active:scale-[0.99] disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" />
                 Start Smart Match

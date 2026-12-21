@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Lock, Sparkles } from "lucide-react";
+import { Check, Heart, Lock, Sparkles, Users } from "lucide-react";
 import type { AppMode } from "@/types";
 
 export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
@@ -90,19 +90,24 @@ export function ModeSwitcher({
     <div
       role="tablist"
       aria-label="Connection mode"
-      className="grid grid-cols-2 rounded-full bg-[#F4DFF0] p-1"
+      className="grid grid-cols-2 rounded-full border border-[#E8D7F0]/80 bg-[#F4DFF0] p-1 shadow-2xs"
     >
       <button
         type="button"
         role="tab"
         aria-selected={mode === "friend"}
         onClick={() => onChange("friend")}
-        className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
+        className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
           mode === "friend"
             ? "bg-white text-[#301B35] shadow-xs"
             : "text-[#8A7C8D] hover:text-[#301B35]"
         }`}
       >
+        <Users
+          className={`h-3.5 w-3.5 ${
+            mode === "friend" ? "text-[#D978C7]" : "text-[#8A7C8D]"
+          }`}
+        />
         Make Friends
       </button>
       <button
@@ -110,12 +115,19 @@ export function ModeSwitcher({
         role="tab"
         aria-selected={mode === "dating"}
         onClick={() => onChange("dating")}
-        className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
+        className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all sm:px-4 sm:text-sm ${
           mode === "dating"
             ? "bg-white text-[#301B35] shadow-xs"
             : "text-[#8A7C8D] hover:text-[#301B35]"
         }`}
       >
+        <Heart
+          className={`h-3.5 w-3.5 ${
+            mode === "dating"
+              ? "fill-[#D978C7] text-[#D978C7]"
+              : "text-[#8A7C8D]"
+          }`}
+        />
         Find a Date
       </button>
     </div>
