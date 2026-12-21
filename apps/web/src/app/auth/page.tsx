@@ -90,6 +90,12 @@ export default function AuthPage() {
   }
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "register") {
+        setAuthTab("register");
+      }
+    }
     void frienlyApi.auth
       .config()
       .then((cfg) => setEmailOtpRequired(cfg.emailOtpRequired))
@@ -337,10 +343,20 @@ export default function AuthPage() {
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-between px-4 py-6 sm:px-5 sm:py-8">
       <div>
         <div className="flex items-center justify-between">
-          <FrienlyLogo size="lg" />
-          <span className="rounded-full bg-[#F4DFF0] px-3 py-1 text-xs font-semibold text-[#D978C7]">
-            18+ Fair Platform
-          </span>
+          <Link href="/" aria-label="View Frienly app tour">
+            <FrienlyLogo size="lg" />
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="rounded-full border border-[#E8D7F0] bg-white px-3 py-1 text-[11px] font-semibold text-[#301B35] hover:border-[#D978C7]"
+            >
+              App Tour
+            </Link>
+            <span className="rounded-full bg-[#F4DFF0] px-3 py-1 text-xs font-semibold text-[#D978C7]">
+              100% Free
+            </span>
+          </div>
         </div>
 
         <div className="mt-3 flex flex-wrap gap-1.5">

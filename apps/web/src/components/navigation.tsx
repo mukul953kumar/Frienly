@@ -293,6 +293,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const {
     toast,
     user,
+    authLoading,
     activeLiveChat,
     setActiveLiveChat,
     pendingNavHref,
@@ -317,6 +318,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   } | null>(null);
   const [acceptingInvite, setAcceptingInvite] = useState(false);
   const isAuthRoute = pathname.startsWith("/auth");
+  const isPublicGuestRoute =
+    pathname === "/" ||
+    isAuthRoute ||
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/safety") ||
+    pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (!authLoading && !user && !isPublicGuestRoute) {
+      router.replace("/");
+    }
+  }, [authLoading, user, isPublicGuestRoute, router]);
 
   useEffect(() => {
     if (!liveInvite) return;
@@ -427,70 +440,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }
 
-  if (isAuthRoute) {
+  if (isAuthRoute || !user) {
     return (
       <div className="min-h-[100dvh] bg-[#FBF5FA]">
-        {children}
-        {liveInvite && (
-        <div
-          role="dialog"
-          aria-label="Live match invite"
-          className="fixed right-3 bottom-20 left-3 z-40 mx-auto max-w-md rounded-3xl border-2 border-[#D978C7] bg-white p-3.5 shadow-[0_14px_34px_-10px_rgba(217,120,199,0.55)] md:bottom-6"
-        >
-          <div className="flex items-center gap-3">
-            <img
-              src={
-                resolveAvatarUrl(liveInvite.pick.avatarId) ||
-                liveInvite.pick.photos?.[0] ||
-                DEFAULT_AVATAR
-              }
-              alt={liveInvite.pick.displayName}
-              className="h-12 w-12 shrink-0 rounded-full border-2 border-[#D978C7] object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-bold text-[#301B35]">
-                  {liveInvite.pick.displayName}, {liveInvite.pick.age}
-                </span>
-                {liveInvite.pick.verified && <VerifiedBadge />}
-                <span className="rounded-full bg-[#36B982]/15 px-2 py-0.5 text-[10px] font-bold text-[#1D7A54]">
-                  Live now
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-[11px] text-[#6D5E70]">
-                {liveInvite.mode === "dating" ? "Find a Date" : "Make Friends"} • Looking to chat right now
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss live invite"
-              onClick={() => setLiveInvite(null)}
-              className="rounded-full p-1 text-[#8A7C8D] hover:bg-[#FBF5FA]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+        {!authLoading && !user && !isPublicGuestRoute ? (
+          <div className="flex min-h-[100dvh] items-center justify-center p-6">
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#F4DFF0] border-t-[#D978C7]" />
           </div>
-          <div className="mt-2.5 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setLiveInvite(null)}
-              className="flex-1 rounded-full border border-[#E8D7F0] py-2 text-xs font-semibold text-[#301B35]"
-            >
-              Not Now
-            </button>
-            <button
-              type="button"
-              disabled={acceptingInvite}
-              onClick={acceptLiveInvite}
-              className="flex-1 rounded-full bg-[#D978C7] py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-60"
-            >
-              {acceptingInvite ? "Opening..." : "Chat Now"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {toast && (
+        ) : (
+          children
+        )}
+        {toast && (
           <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#301B35] px-4 py-2 text-xs font-medium text-white shadow-lg">
             {toast}
           </div>

@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { TopHeader } from "@/components/navigation";
+import { OnboardingTour } from "@/components/onboarding-tour";
 import { LiveSelfieModal } from "@/components/selfie-modal";
 import { FilterSheet } from "@/components/sheets";
 import {
@@ -570,6 +571,18 @@ export default function SmartMatchHomePage() {
     : DEFAULT_AVATAR;
   const expandedDistance =
     filters.maxDistanceKm < 25 ? 25 : Math.min(50, filters.maxDistanceKm + 25);
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-4">
+        <LoadingSkeleton variant="card" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <OnboardingTour />;
+  }
 
   return (
     <div className="flex min-h-[calc(100dvh-5.25rem)] flex-col gap-2.5 md:min-h-0">
