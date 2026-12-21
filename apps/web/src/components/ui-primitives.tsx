@@ -7,6 +7,7 @@ import type { AppMode } from "@/types";
 
 export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   const gradId = useId();
+  const sparkGradId = useId();
   const iconDim =
     size === "lg"
       ? "h-11 w-11"
@@ -31,41 +32,62 @@ export function FrienlyLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
         <defs>
           <linearGradient
             id={gradId}
-            x1="12"
-            y1="8"
+            x1="10"
+            y1="118"
             x2="118"
-            y2="120"
+            y2="10"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#E58CD5" />
-            <stop offset="55%" stopColor="#D978C7" />
-            <stop offset="100%" stopColor="#8E3D89" />
+            <stop offset="0%" stopColor="#4A1757" />
+            <stop offset="52%" stopColor="#B446A4" />
+            <stop offset="100%" stopColor="#EE89D5" />
+          </linearGradient>
+          <linearGradient
+            id={sparkGradId}
+            x1="75"
+            y1="52"
+            x2="97"
+            y2="74"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#FFF6D6" />
+            <stop offset="100%" stopColor="#FFD27D" />
           </linearGradient>
         </defs>
         <rect width="128" height="128" rx="34" fill={`url(#${gradId})`} />
-        <path
-          d="M64 26C41.9 26 24 42.3 24 62.5C24 72.1 28.1 80.8 34.8 87.3L30.2 101.6C29.4 104 31.8 106.2 34.1 105.1L48.7 98.1C53.5 99.6 58.6 100.4 64 100.4C86.1 100.4 104 83.4 104 62.5C104 42.3 86.1 26 64 26Z"
-          fill="#FFFFFF"
-          fillOpacity="0.96"
-        />
-        <path
-          d="M64 81.5C64 81.5 45.5 69.8 45.5 56.8C45.5 50.6 50.4 46 56.2 46C59.8 46 62.9 47.8 64 50.5C65.1 47.8 68.2 46 71.8 46C77.6 46 82.5 50.6 82.5 56.8C82.5 69.8 64 81.5 64 81.5Z"
-          fill="#D978C7"
-        />
-        <circle
-          cx="99"
-          cy="29"
-          r="10"
-          fill="#36B982"
+        <rect
+          x="2"
+          y="2"
+          width="124"
+          height="124"
+          rx="32"
           stroke="#FFFFFF"
-          strokeWidth="4"
+          strokeOpacity="0.2"
+          strokeWidth="2"
+        />
+        <path
+          d="M40 93 V49 C40 39.06 48.06 31 58 31 H86"
+          stroke="#FFFFFF"
+          strokeWidth="15"
+          strokeLinecap="round"
+        />
+        <path
+          d="M58 63 H65"
+          stroke="#FFFFFF"
+          strokeOpacity="0.95"
+          strokeWidth="14"
+          strokeLinecap="round"
+        />
+        <path
+          d="M86 52 Q87.5 61.5 97 63 Q87.5 64.5 86 74 Q84.5 64.5 75 63 Q84.5 61.5 86 52 Z"
+          fill={`url(#${sparkGradId})`}
         />
       </svg>
-      <span className={`${textSize} leading-none font-extrabold tracking-tight`}>
-        <span className="bg-gradient-to-r from-[#301B35] via-[#6D2A6C] to-[#B756A7] bg-clip-text text-transparent">
-          Frien
+      <span className={`${textSize} leading-none font-extrabold tracking-[-0.03em]`}>
+        <span className="text-[#301B35]">Frien</span>
+        <span className="bg-gradient-to-r from-[#D978C7] to-[#9E3C94] bg-clip-text text-transparent">
+          ly
         </span>
-        <span className="text-[#D978C7]">ly</span>
       </span>
     </span>
   );
