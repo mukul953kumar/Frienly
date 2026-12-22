@@ -95,6 +95,22 @@ friendsRouter.post(
       throw new AppError(409, "ALREADY_FRIENDS", "Already connected");
     }
 
+    const existingRequest = await prisma.friendRequest.findUnique({
+      where: { senderId_receiverId: { senderId, receiverId } },
+      select: { status: true, updatedAt: true },
+    });
+    const rejectCooldownMs = 30 * 24 * 60 * 60 * 1000;
+    if (
+      existingRequest?.status === "REJECTED" &&
+      Date.now() - existingRequest.updatedAt.getTime() < rejectCooldownMs
+    ) {
+      throw new AppError(
+        403,
+        "REQUEST_COOLDOWN",
+        "You cannot re-send this friend request right now"
+      );
+    }
+
     const request = await prisma.friendRequest.upsert({
       where: { senderId_receiverId: { senderId, receiverId } },
       update: { status: "PENDING" },

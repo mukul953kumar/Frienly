@@ -307,7 +307,7 @@ export async function registerUser(
     } else if (input.otpCode) {
       await verifyScopedEmailOtp(email, "REGISTER", input.otpCode);
       emailVerified = true;
-    } else if (env.RESEND_API_KEY) {
+    } else if (env.NODE_ENV === "production" || env.RESEND_API_KEY) {
       throw new AppError(
         400,
         "EMAIL_OTP_REQUIRED",

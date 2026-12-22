@@ -225,6 +225,12 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
     const peerMember = conversation.members.find((m) => m.userId !== userId);
     const peerId = peerMember?.userId;
     const peerUser = peerMember?.user;
+    if (peerId && (await isBlockedBetween(userId, peerId))) {
+      throw new AppError(403, "BLOCKED", "Conversation is unavailable");
+    }
+    if (peerUser && (peerUser.status !== "ACTIVE" || peerUser.deletedAt)) {
+      throw new AppError(404, "UNAVAILABLE", "Conversation is unavailable");
+    }
     const selfSlugs = new Set(
       selfMember?.user.interests.map((i) => i.interest.slug) ?? []
     );
@@ -406,6 +412,21 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
               { timeout: 20000, maxWait: 10000 }
             );
           } else {
+            const existingReq = await prisma.friendRequest.findUnique({
+              where: { senderId_receiverId: { senderId: userId, receiverId: peerId } },
+              select: { status: true, updatedAt: true },
+            });
+            const cooldownMs = 30 * 24 * 60 * 60 * 1000;
+            if (
+              existingReq?.status === "REJECTED" &&
+              Date.now() - existingReq.updatedAt.getTime() < cooldownMs
+            ) {
+              throw new AppError(
+                403,
+                "REQUEST_COOLDOWN",
+                "You cannot re-send this friend request right now"
+              );
+            }
             await prisma.friendRequest.upsert({
               where: { senderId_receiverId: { senderId: userId, receiverId: peerId } },
               update: { status: "PENDING" },

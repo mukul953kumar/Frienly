@@ -368,6 +368,7 @@ export function attachChatSocket(httpServer: HttpServer) {
 
       socket.data.userId = session.user.id;
       socket.data.sessionId = session.id;
+      socket.data.sessionExpiresAt = session.expiresAt.getTime();
       next();
     } catch {
       next(new Error("UNAUTHORIZED"));
@@ -383,6 +384,14 @@ export function attachChatSocket(httpServer: HttpServer) {
 
   io.on("connection", async (socket) => {
     const userId = socket.data.userId as string;
+    function isSessionActive() {
+      const expiresAt = Number(socket.data.sessionExpiresAt ?? 0);
+      if (Date.now() >= expiresAt) {
+        socket.disconnect(true);
+        return false;
+      }
+      return true;
+    }
     addOnlineSocket(userId, socket.id);
     socket.join(`user:${userId}`);
     broadcastPresence();
@@ -396,6 +405,10 @@ export function attachChatSocket(httpServer: HttpServer) {
     }
 
     socket.on("smartmatch:join", async (payload, ack) => {
+      if (!isSessionActive()) {
+        ack?.({ error: "SESSION_INVALID", message: "Session expired. Please sign in again." });
+        return;
+      }
       if (isRateLimited(queueLimitMap, userId, 12, 60_000)) {
         ack?.({ error: "RATE_LIMITED", message: "Too many match attempts. Wait a moment." });
         return;
@@ -494,6 +507,14 @@ export function attachChatSocket(httpServer: HttpServer) {
     });
 
     socket.on("smartmatch:accept_invite", async (payload, ack) => {
+      if (!isSessionActive()) {
+        ack?.({ error: "SESSION_INVALID", message: "Session expired. Please sign in again." });
+        return;
+      }
+      if (isRateLimited(queueLimitMap, userId, 12, 60_000)) {
+        ack?.({ error: "RATE_LIMITED", message: "Too many invite attempts. Wait a moment." });
+        return;
+      }
       const parsed = acceptInviteSchema.safeParse(payload);
       if (!parsed.success) {
         ack?.({ error: "INVALID_REQUEST" });
@@ -616,6 +637,10 @@ export function attachChatSocket(httpServer: HttpServer) {
     });
 
     socket.on("message:send", async (payload, ack) => {
+      if (!isSessionActive()) {
+        ack?.({ error: "SESSION_INVALID" });
+        return;
+      }
       const parsed = socketMessageSchema.safeParse(payload);
       if (!parsed.success) {
         ack?.({ error: "INVALID_MESSAGE" });

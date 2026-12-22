@@ -98,6 +98,14 @@ export async function requireAuth(
     throw new AppError(403, "ACCOUNT_RESTRICTED", "Account is not active");
   }
 
+  if (sessionCache.size > 2000) {
+    for (const [key, entry] of sessionCache.entries()) {
+      if (entry.cachedUntilMs <= nowMs || entry.expiresAtMs <= nowMs) {
+        sessionCache.delete(key);
+      }
+    }
+  }
+
   sessionCache.set(tokenHash, {
     userId: session.user.id,
     sessionId: session.id,
