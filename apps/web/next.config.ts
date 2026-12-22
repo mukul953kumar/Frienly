@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "connect-src 'self' https://frienly-n453.onrender.com wss://frienly-n453.onrender.com http://localhost:4000 ws://localhost:4000 https://accounts.google.com",
+              "connect-src 'self' https://api.frienly.xyz wss://api.frienly.xyz https://frienly-n453.onrender.com wss://frienly-n453.onrender.com http://localhost:4000 ws://localhost:4000 https://accounts.google.com",
               "frame-src https://accounts.google.com",
               "object-src 'none'",
               "base-uri 'self'",
