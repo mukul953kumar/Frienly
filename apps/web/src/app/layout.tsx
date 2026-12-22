@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.frienly.xyz"),
   applicationName: "Frienly",
   title: {
-    default: "Frienly — Smart Friends & Dating Without Barriers",
+    default: "Frienly – Make Friends & Find Dates Online",
     template: "%s | Frienly",
   },
   description:
@@ -40,14 +40,14 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://www.frienly.xyz",
     siteName: "Frienly",
-    title: "Frienly — Smart Friends & Dating Without Barriers",
+    title: "Frienly – Make Friends & Find Dates Online",
     description:
       "Meet genuine verified people nearby. Switch between Make Friends and Find a Date with Smart Match and real-time chat for free.",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Frienly — Smart Friends & Dating Without Barriers",
+    title: "Frienly – Make Friends & Find Dates Online",
     description:
       "Meet genuine verified people nearby with Smart Match, AI selfie verification, and real-time chat — 100% free.",
   },

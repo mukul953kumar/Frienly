@@ -56,7 +56,7 @@ export default function OpenGraphImage() {
               maxWidth: "960px",
             }}
           >
-            Smart Friends & Dating Without Barriers
+            Make Friends & Find Dates Online
           </div>
           <div
             style={{
