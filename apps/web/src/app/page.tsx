@@ -993,12 +993,44 @@ export default function SmartMatchHomePage() {
           </div>
         ) : phase === "scanning" || phase === "live_opening" || phase === "result" ? (
           <div
-            className={`mx-auto max-w-md rounded-[28px] border bg-white p-4 shadow-xs sm:p-5 ${
-              isDating ? "border-[#FECDD3]" : "border-[#E8D7F0]"
+            className={`relative mx-auto max-w-md overflow-hidden rounded-[28px] border-2 bg-gradient-to-b p-4 shadow-sm transition-colors sm:p-5 ${
+              isDating
+                ? "border-[#FECDD3] from-white via-[#FFF5F7] to-[#FFE4E6] shadow-[0_14px_34px_-16px_rgba(244,63,94,0.35)]"
+                : "border-[#E8D7F0] from-white via-[#FDF7FC] to-[#F4DFF0] shadow-[0_14px_34px_-16px_rgba(217,120,199,0.45)]"
             }`}
           >
+            <div
+              className={`pointer-events-none absolute -top-16 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full blur-3xl ${
+                isDating ? "bg-[#FB7185]/25" : "bg-[#D978C7]/20"
+              }`}
+            />
+
+            {phase === "scanning" && (
+              <div className="relative z-10 mb-3 flex items-center justify-center">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold shadow-2xs ${
+                    isDating ? "text-[#BE123C]" : "text-[#7A3573]"
+                  }`}
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span
+                      className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                        isDating ? "bg-[#E11D48]" : "bg-[#D978C7]"
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex h-2 w-2 rounded-full ${
+                        isDating ? "bg-[#E11D48]" : "bg-[#D978C7]"
+                      }`}
+                    />
+                  </span>
+                  {isDating ? "Live Date Radar" : "Live Friend Radar"}
+                </span>
+              </div>
+            )}
+
             {phase === "live_opening" && (
-              <div className="mb-3 flex justify-center">
+              <div className="relative z-10 mb-3 flex justify-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#36B982]/15 px-3 py-1 text-[11px] font-bold text-[#1D7A54]">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[#36B982]" />
                   Live Match Found! Opening chat...
@@ -1006,38 +1038,49 @@ export default function SmartMatchHomePage() {
               </div>
             )}
 
-            <div className="flex items-center justify-center gap-2.5 sm:gap-3">
+            <div className="relative z-10 flex items-center justify-center gap-2.5 sm:gap-4">
               <div className="flex min-w-0 flex-col items-center">
-                <div
-                  className={`h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-sm sm:h-20 sm:w-20 ${
-                    isDating
-                      ? "border-[#F43F5E] bg-[#FFE4E6]"
-                      : "border-[#D978C7] bg-[#F4DFF0]"
-                  } ${phase === "scanning" ? "animate-pulse" : ""}`}
-                >
-                  <img
-                    src={myAvatarUrl}
-                    alt={user.profile?.displayName ?? "You"}
-                    className="h-full w-full rounded-full object-cover"
-                  />
+                <div className="relative flex h-20 w-20 items-center justify-center sm:h-22 sm:w-22">
+                  {phase === "scanning" && (
+                    <span
+                      className={`absolute inset-0 animate-ping rounded-full border-2 opacity-40 motion-reduce:animate-none ${
+                        isDating ? "border-[#FB7185]" : "border-[#D978C7]"
+                      }`}
+                    />
+                  )}
+                  <div
+                    className={`relative h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-md sm:h-20 sm:w-20 ${
+                      isDating
+                        ? "border-[#F43F5E] bg-[#FFE4E6]"
+                        : "border-[#D978C7] bg-[#F4DFF0]"
+                    }`}
+                  >
+                    <img
+                      src={myAvatarUrl}
+                      alt={user.profile?.displayName ?? "You"}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  </div>
                 </div>
-                <span className="mt-1.5 max-w-[84px] truncate text-xs font-semibold text-[#301B35]">
+                <span className="mt-1 max-w-[84px] truncate text-xs font-bold text-[#301B35]">
                   {user.profile?.displayName ?? "You"}
                 </span>
               </div>
 
-              <div className="flex w-20 flex-col items-center gap-1 sm:w-24">
+              <div className="flex w-20 flex-col items-center gap-1.5 sm:w-24">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                  className={`flex h-9 w-9 items-center justify-center rounded-full shadow-xs ${
                     isDating
-                      ? "bg-[#FFE4E6] text-[#E11D48]"
-                      : "bg-[#F4DFF0] text-[#D978C7]"
+                      ? "bg-[#FFE4E6] text-[#E11D48] ring-2 ring-[#FB7185]/30"
+                      : "bg-[#F4DFF0] text-[#D978C7] ring-2 ring-[#D978C7]/30"
                   }`}
                 >
                   {isDating ? (
                     <Heart
                       className={`h-4 w-4 ${
-                        phase !== "scanning" ? "fill-[#E11D48]" : "animate-pulse"
+                        phase !== "scanning"
+                          ? "fill-[#E11D48]"
+                          : "animate-pulse fill-[#FB7185]/60"
                       }`}
                     />
                   ) : (
@@ -1049,22 +1092,22 @@ export default function SmartMatchHomePage() {
                   )}
                 </div>
                 <div
-                  className={`h-2 w-full overflow-hidden rounded-full ${
+                  className={`h-2.5 w-full overflow-hidden rounded-full shadow-inner ${
                     isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
                   }`}
                 >
                   <div
                     style={{ width: `${scanProgress}%` }}
-                    className={`h-full rounded-full bg-gradient-to-r transition-all duration-150 ${
+                    className={`h-full rounded-full bg-gradient-to-r transition-all duration-200 ${
                       isDating
-                        ? "from-[#FB7185] to-[#9F1239]"
-                        : "from-[#D978C7] to-[#301B35]"
+                        ? "from-[#FB7185] via-[#E11D48] to-[#9F1239]"
+                        : "from-[#E083CE] via-[#C85FB5] to-[#6D2A6C]"
                     }`}
                   />
                 </div>
                 <span
-                  className={`text-[11px] font-bold ${
-                    isDating ? "text-[#E11D48]" : "text-[#D978C7]"
+                  className={`text-[11px] font-extrabold ${
+                    isDating ? "text-[#E11D48]" : "text-[#B756A7]"
                   }`}
                 >
                   {phase !== "scanning" && matchPick?.compatibilityScore
@@ -1074,68 +1117,111 @@ export default function SmartMatchHomePage() {
               </div>
 
               <div className="flex min-w-0 flex-col items-center">
-                <div
-                  className={`h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-sm transition-all sm:h-20 sm:w-20 ${
-                    isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
-                  } ${
-                    phase !== "scanning"
-                      ? "border-[#36B982]"
-                      : isDating
-                        ? "animate-pulse border-[#FECDD3]"
-                        : "animate-pulse border-[#E8D7F0]"
-                  }`}
-                >
-                  <img
-                    src={phase !== "scanning" ? pickAvatarUrl : DEFAULT_AVATAR}
-                    alt={
-                      phase !== "scanning" && matchPick
-                        ? matchPick.displayName
-                        : "Searching"
-                    }
-                    className={`h-full w-full rounded-full object-cover ${
-                      phase === "scanning" ? "blur-[2px] opacity-75" : ""
+                <div className="relative flex h-20 w-20 items-center justify-center sm:h-22 sm:w-22">
+                  {phase === "scanning" && (
+                    <span
+                      style={{ animationDelay: "350ms" }}
+                      className={`absolute inset-0 animate-ping rounded-full border-2 opacity-35 motion-reduce:animate-none ${
+                        isDating ? "border-[#FB7185]" : "border-[#D978C7]"
+                      }`}
+                    />
+                  )}
+                  <div
+                    className={`relative h-16 w-16 overflow-hidden rounded-full border-4 p-0.5 shadow-md transition-all sm:h-20 sm:w-20 ${
+                      isDating ? "bg-[#FFE4E6]" : "bg-[#F4DFF0]"
+                    } ${
+                      phase !== "scanning"
+                        ? "border-[#36B982]"
+                        : isDating
+                          ? "border-[#FDA4AF]"
+                          : "border-[#D978C7]/60"
                     }`}
-                  />
+                  >
+                    <img
+                      src={phase !== "scanning" ? pickAvatarUrl : DEFAULT_AVATAR}
+                      alt={
+                        phase !== "scanning" && matchPick
+                          ? matchPick.displayName
+                          : "Searching"
+                      }
+                      className={`h-full w-full rounded-full object-cover ${
+                        phase === "scanning" ? "blur-[3px] opacity-70" : ""
+                      }`}
+                    />
+                  </div>
                 </div>
-                <span className="mt-1.5 max-w-[92px] truncate text-xs font-semibold text-[#301B35]">
+                <span className="mt-1 max-w-[92px] truncate text-xs font-bold text-[#301B35]">
                   {phase !== "scanning" && matchPick
                     ? `${matchPick.displayName}, ${matchPick.age}`
-                    : "Searching..."}
+                    : "Finding..."}
                 </span>
               </div>
             </div>
 
             {phase === "scanning" || phase === "live_opening" || !matchPick ? (
-              <div className="mt-4 rounded-2xl bg-[#FBF5FA] p-4 text-center">
-                <p className="text-xs font-semibold text-[#301B35]">
+              <div className="relative z-10 mt-4 rounded-2xl border border-white/80 bg-white/85 p-4 text-center shadow-2xs backdrop-blur-xs">
+                <p className="text-sm font-bold text-[#301B35]">
                   {phase === "live_opening"
                     ? `Matched live with ${matchPick?.displayName}!`
-                    : "Finding your perfect match..."}
+                    : isDating
+                      ? "Finding your best date match..."
+                      : "Finding your best friend match..."}
                 </p>
-                <p className="mt-1 text-[11px] text-[#6D5E70]">
+                <p className="mt-1 text-[11px] font-medium text-[#6D5E70]">
                   {phase === "live_opening"
                     ? "Opening your direct chat now."
                     : keepWaitingLive
-                      ? `Waiting in live queue for ${activeGenderPref} • Compatible online users notified`
-                      : scanProgress < 50
+                      ? `Staying live in queue for ${activeGenderPref} • Compatible users notified`
+                      : scanProgress < 35
                         ? liveQueueCount > 1
                           ? `Live queue active (${liveQueueCount} searching right now)`
-                          : `Checking live queue for ${activeGenderPref} in ${mode === "friend" ? "Make Friends" : "Find a Date"}`
-                        : `Checking verified ${activeGenderPref} profiles nearby`}
+                          : `Scanning live online queue...`
+                        : scanProgress < 75
+                          ? `Notifying compatible online ${activeGenderPref.toLowerCase()}...`
+                          : `Ranking verified ${activeGenderPref} profiles nearby...`}
                 </p>
+
+                {phase === "scanning" && (
+                  <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        isDating
+                          ? "bg-[#FFE4E6] text-[#BE123C]"
+                          : "bg-[#F4DFF0] text-[#7A3573]"
+                      }`}
+                    >
+                      {activeGenderPref}
+                    </span>
+                    <span className="rounded-full bg-[#FBF5FA] px-2.5 py-0.5 text-[10px] font-semibold text-[#6D5E70]">
+                      {filters.ageMin <= 18 && filters.ageMax >= 99
+                        ? "Any age"
+                        : `${filters.ageMin}–${filters.ageMax} yrs`}
+                    </span>
+                    <span className="rounded-full bg-[#FBF5FA] px-2.5 py-0.5 text-[10px] font-semibold text-[#6D5E70]">
+                      {filters.maxDistanceKm === 0
+                        ? "Any km"
+                        : `${filters.maxDistanceKm} km`}
+                    </span>
+                  </div>
+                )}
+
                 {phase === "live_opening" && liveConversationId && (
                   <button
                     type="button"
                     onClick={() =>
                       router.push(`/chats?thread=${liveConversationId}`)
                     }
-                    className="mt-3 min-h-[40px] rounded-full bg-[#D978C7] px-5 py-2 text-xs font-semibold text-white"
+                    className={`mt-3 min-h-[40px] rounded-full bg-gradient-to-r px-5 py-2 text-xs font-semibold text-white shadow-sm ${
+                      isDating
+                        ? "from-[#FB7185] to-[#E11D48]"
+                        : "from-[#E083CE] to-[#C85FB5]"
+                    }`}
                   >
                     Open Chat Now
                   </button>
                 )}
                 {phase === "scanning" && (
-                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -1144,7 +1230,11 @@ export default function SmartMatchHomePage() {
                         getChatSocket().emit("smartmatch:leave");
                         void runFallbackSmartMatch(excludedIds, filters);
                       }}
-                      className="min-h-[36px] rounded-full bg-[#D978C7] px-4 py-1.5 text-xs font-semibold text-white"
+                      className={`min-h-[38px] rounded-full bg-gradient-to-r px-5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95 ${
+                        isDating
+                          ? "from-[#FB7185] to-[#E11D48]"
+                          : "from-[#E083CE] to-[#C85FB5]"
+                      }`}
                     >
                       Show Profiles Now
                     </button>
@@ -1157,7 +1247,11 @@ export default function SmartMatchHomePage() {
                         getChatSocket().emit("smartmatch:leave");
                         setPhase("idle");
                       }}
-                      className="min-h-[36px] rounded-full border border-[#E8D7F0] bg-white px-4 py-1.5 text-xs font-semibold text-[#301B35]"
+                      className={`min-h-[38px] rounded-full border bg-white px-5 py-1.5 text-xs font-semibold text-[#301B35] transition ${
+                        isDating
+                          ? "border-[#FECDD3] hover:bg-[#FFF5F7]"
+                          : "border-[#E8D7F0] hover:bg-[#FBF5FA]"
+                      }`}
                     >
                       Cancel
                     </button>

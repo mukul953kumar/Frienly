@@ -41,11 +41,13 @@ export function TopHeader({
 }) {
   const {
     user,
+    mode,
     notifications,
     markNotificationsRead,
     activeLiveChat,
     setPendingNavHref,
   } = useAppState();
+  const isDating = mode === "dating";
   const [notifOpen, setNotifOpen] = useState(false);
   const unreadCount = notifications.filter((n) => !n.readAt).length;
   const avatarUrl =
@@ -86,18 +88,30 @@ export function TopHeader({
                 setNotifOpen((o) => !o);
                 void markNotificationsRead();
               }}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#E8D7F0] bg-white text-[#301B35] shadow-xs transition hover:border-[#D978C7]"
+              className={`relative flex h-9 w-9 items-center justify-center rounded-full border bg-white text-[#301B35] shadow-xs transition ${
+                isDating
+                  ? "border-[#FECDD3] hover:border-[#E11D48]"
+                  : "border-[#E8D7F0] hover:border-[#D978C7]"
+              }`}
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#D978C7]" />
+                <span
+                  className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
+                    isDating ? "bg-[#E11D48]" : "bg-[#D978C7]"
+                  }`}
+                />
               )}
             </button>
             <Link
               href="/profile"
               onClick={(e) => guardLink(e, "/profile")}
               aria-label="My profile"
-              className="h-9 w-9 overflow-hidden rounded-full border-2 border-[#D978C7] bg-[#F4DFF0]"
+              className={`h-9 w-9 overflow-hidden rounded-full border-2 ${
+                isDating
+                  ? "border-[#E11D48] bg-[#FFE4E6]"
+                  : "border-[#D978C7] bg-[#F4DFF0]"
+              }`}
             >
               <img
                 src={avatarUrl}
@@ -155,11 +169,13 @@ export function TopHeader({
 export function BottomNavigation() {
   const pathname = usePathname();
   const {
+    mode,
     activeLiveChat,
     setPendingNavHref,
     conversations,
     incomingRequests,
   } = useAppState();
+  const isDating = mode === "dating";
   const unreadChats = conversations.reduce(
     (sum, c) => sum + (c.unreadCount || 0),
     0
@@ -171,7 +187,11 @@ export function BottomNavigation() {
       aria-label="Primary mobile navigation"
       className="fixed inset-x-0 bottom-2 z-30 mx-auto w-[calc(100%-1.5rem)] max-w-[400px] pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="grid grid-cols-4 items-center gap-1 rounded-[28px] border border-[#E8D7F0] bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(48,27,53,0.12)] backdrop-blur-md">
+      <div
+        className={`grid grid-cols-4 items-center gap-1 rounded-[28px] border bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(48,27,53,0.12)] backdrop-blur-md transition-colors ${
+          isDating ? "border-[#FECDD3]" : "border-[#E8D7F0]"
+        }`}
+      >
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           const badge =
@@ -194,7 +214,9 @@ export function BottomNavigation() {
               aria-current={active ? "page" : undefined}
               className={`relative flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 transition-all ${
                 active
-                  ? "bg-gradient-to-r from-[#DF7FCA] to-[#C85FB5] text-white shadow-[0_6px_16px_-4px_rgba(217,120,199,0.75)]"
+                  ? isDating
+                    ? "bg-gradient-to-r from-[#FB7185] to-[#E11D48] text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.55)]"
+                    : "bg-gradient-to-r from-[#DF7FCA] to-[#C85FB5] text-white shadow-[0_6px_16px_-4px_rgba(217,120,199,0.75)]"
                   : "text-[#6D5E70] hover:text-[#301B35]"
               }`}
             >
@@ -212,8 +234,12 @@ export function BottomNavigation() {
                 <span
                   className={`absolute top-1 right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ${
                     active
-                      ? "bg-white text-[#C85FB5]"
-                      : "bg-[#D978C7] text-white"
+                      ? isDating
+                        ? "bg-white text-[#E11D48]"
+                        : "bg-white text-[#C85FB5]"
+                      : isDating
+                        ? "bg-[#E11D48] text-white"
+                        : "bg-[#D978C7] text-white"
                   }`}
                 >
                   {badge > 9 ? "9+" : badge}
@@ -293,6 +319,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const {
     toast,
     user,
+    mode,
     authLoading,
     activeLiveChat,
     setActiveLiveChat,
@@ -304,6 +331,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     conversations,
     incomingRequests,
   } = useAppState();
+  const isDating = mode === "dating";
   const unreadChats = conversations.reduce(
     (sum, c) => sum + (c.unreadCount || 0),
     0
@@ -460,8 +488,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#FBF5FA] md:flex">
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-[#E8D7F0] bg-white p-5 md:sticky md:top-0 md:flex md:h-screen">
+    <div
+      className={`min-h-[100dvh] transition-colors md:flex ${
+        isDating ? "bg-[#FFF5F7]" : "bg-[#FBF5FA]"
+      }`}
+    >
+      <aside
+        className={`hidden w-60 shrink-0 flex-col justify-between border-r bg-white p-5 transition-colors md:sticky md:top-0 md:flex md:h-screen ${
+          isDating ? "border-[#FECDD3]" : "border-[#E8D7F0]"
+        }`}
+      >
         <div>
           <Link
             href="/"
@@ -472,7 +508,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FrienlyLogo size="md" />
           </Link>
           <p className="mt-0.5 text-[11px] text-[#8A7C8D]">
-            Smart Friend & Dating Match
+            {isDating ? "Dating Mode Active" : "Smart Friend & Dating Match"}
           </p>
 
           <nav className="mt-7 space-y-1.5" aria-label="Desktop navigation">
@@ -491,16 +527,32 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={(e) => handleNavClick(e, href)}
                   className={`flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-[#F4DFF0] text-[#301B35]"
-                      : "text-[#8A7C8D] hover:bg-[#FBF5FA] hover:text-[#301B35]"
+                      ? isDating
+                        ? "bg-[#FFE4E6] text-[#301B35]"
+                        : "bg-[#F4DFF0] text-[#301B35]"
+                      : isDating
+                        ? "text-[#8A7C8D] hover:bg-[#FFF5F7] hover:text-[#301B35]"
+                        : "text-[#8A7C8D] hover:bg-[#FBF5FA] hover:text-[#301B35]"
                   }`}
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className={`h-4.5 w-4.5 ${active ? "text-[#D978C7]" : ""}`} />
+                    <Icon
+                      className={`h-4.5 w-4.5 ${
+                        active
+                          ? isDating
+                            ? "text-[#E11D48]"
+                            : "text-[#D978C7]"
+                          : ""
+                      }`}
+                    />
                     {label}
                   </span>
                   {badge > 0 && (
-                    <span className="rounded-full bg-[#D978C7] px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${
+                        isDating ? "bg-[#E11D48]" : "bg-[#D978C7]"
+                      }`}
+                    >
                       {badge > 99 ? "99+" : badge}
                     </span>
                   )}
@@ -514,7 +566,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link
             href={user ? "/safety" : "/auth"}
             onClick={(e) => handleNavClick(e, user ? "/safety" : "/auth")}
-            className="flex items-center gap-2 rounded-2xl border border-[#E8D7F0] bg-[#FBF5FA] px-3.5 py-2.5 text-xs font-semibold text-[#301B35]"
+            className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold text-[#301B35] ${
+              isDating
+                ? "border-[#FECDD3] bg-[#FFF5F7]"
+                : "border-[#E8D7F0] bg-[#FBF5FA]"
+            }`}
           >
             <ShieldCheck className="h-4 w-4 text-[#36B982]" />
             {user ? "Safety & Privacy" : "Sign In / Join"}
