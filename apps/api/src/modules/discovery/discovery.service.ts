@@ -141,7 +141,7 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   const maxDistanceKm =
     query.maxDistanceKm ?? viewer.preferences?.maxDistanceKm ?? 25;
 
-  const staleCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const staleCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const users = await prisma.user.findMany({
     where: {
       id: { notIn: Array.from(excludedIds) },
@@ -243,7 +243,7 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
         : incomingLikeSet.has(candidate.id)
           ? 120
           : 0;
-      const onlineBonus = candidateOnline ? 65 : 0;
+      const onlineBonus = candidateOnline ? 150 : 0;
       const score =
         sharedInterests.length * 25 +
         (verified ? 15 : 0) +

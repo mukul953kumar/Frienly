@@ -14,6 +14,7 @@ import {
   Navigation,
   PauseCircle,
   Radio,
+  Share2,
   ShieldAlert,
   ShieldBan,
   ShieldCheck,
@@ -1616,9 +1617,43 @@ export default function SmartMatchHomePage() {
                       : onlineUsersCount > 1
                         ? `${onlineUsersCount} users online now`
                         : onlineUsersCount === 1
-                          ? "1 user online (you) • Offline profiles ready"
-                          : "0 in live queue • Verified profiles ready"}
+                          ? "1 online (you) • Recently active profiles ready"
+                          : "0 in live queue • Recently active profiles ready"}
                 </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[10px] text-[#6D5E70]">
+                <span>Growing community • Best live match hours: 7–11 PM</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const shareUrl = "https://www.frienly.xyz";
+                    try {
+                      if (typeof navigator !== "undefined" && navigator.share) {
+                        await navigator.share({
+                          title: "Frienly",
+                          text: "Join me on Frienly to meet verified people for friends and dating.",
+                          url: shareUrl,
+                        });
+                        return;
+                      }
+                    } catch {
+                    }
+                    try {
+                      await navigator.clipboard.writeText(shareUrl);
+                      showToast("Invite link copied!");
+                    } catch {
+                      showToast(shareUrl);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold shadow-2xs transition ${
+                    isDating
+                      ? "text-[#E11D48] hover:bg-[#FFE4E6]"
+                      : "text-[#B756A7] hover:bg-[#F4DFF0]"
+                  }`}
+                >
+                  <Share2 className="h-3 w-3" />
+                  Share
+                </button>
               </div>
             </div>
 

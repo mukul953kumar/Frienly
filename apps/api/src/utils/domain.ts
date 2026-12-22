@@ -192,8 +192,5 @@ export function getActivityStatus(
   if (ageMs <= 7 * 24 * 60 * 60 * 1000) {
     return { label: "Active this week", bonusScore: 12, isStale: false };
   }
-  if (ageMs <= 30 * 24 * 60 * 60 * 1000) {
-    return { label: "Active recently", bonusScore: 0, isStale: false };
-  }
   return { label: "Inactive", bonusScore: -100, isStale: true };
 }
