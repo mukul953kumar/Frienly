@@ -508,7 +508,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <FrienlyLogo size="md" />
           </Link>
           <p className="mt-0.5 text-[11px] text-[#8A7C8D]">
-            {isDating ? "Dating Mode Active" : "Smart Friend & Dating Match"}
+            {isDating ? "Dating Mode Active" : "Make Friends & Find Dates Online"}
           </p>
 
           <nav className="mt-7 space-y-1.5" aria-label="Desktop navigation">
