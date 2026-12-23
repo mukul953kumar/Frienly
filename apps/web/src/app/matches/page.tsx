@@ -28,6 +28,7 @@ export default function MatchesPage() {
     setIncomingRequests,
     matchesLoaded,
     refreshMatches,
+    setConversations,
     refreshChats,
     showToast,
   } = useAppState();
@@ -291,8 +292,8 @@ export default function MatchesPage() {
                           req.id,
                           "ACCEPT"
                         );
-                        void refreshMatches();
-                        void refreshChats();
+                        void refreshMatches(true);
+                        void refreshChats(true);
                         if (res.conversationId) {
                           showToast("Connected! Opening chat...");
                           router.push(`/chats?thread=${res.conversationId}`);
@@ -347,6 +348,11 @@ export default function MatchesPage() {
                         c.mode !== item.mode
                     )
                   );
+                  if (item.conversationId) {
+                    setConversations((prev) =>
+                      prev.filter((c) => c.id !== item.conversationId)
+                    );
+                  }
                   showToast("Connection removed");
                   try {
                     if (item.mode === "dating") {
@@ -354,9 +360,10 @@ export default function MatchesPage() {
                     } else {
                       await frienlyApi.friends.disconnect(item.connectionId);
                     }
-                    void refreshChats();
+                    void refreshChats(true);
                   } catch {
                     setConnections(snapshot);
+                    void refreshChats(true);
                     showToast("Failed to remove connection");
                   }
                 }}

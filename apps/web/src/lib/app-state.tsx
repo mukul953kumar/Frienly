@@ -51,11 +51,11 @@ interface AppStateContextValue {
   incomingRequests: IncomingFriendRequest[];
   setIncomingRequests: React.Dispatch<React.SetStateAction<IncomingFriendRequest[]>>;
   matchesLoaded: boolean;
-  refreshMatches: () => Promise<void>;
+  refreshMatches: (force?: boolean) => Promise<void>;
   conversations: ChatConversation[];
   setConversations: React.Dispatch<React.SetStateAction<ChatConversation[]>>;
   chatsLoaded: boolean;
-  refreshChats: () => Promise<void>;
+  refreshChats: (force?: boolean) => Promise<void>;
   messagesCache: Record<string, ChatMessage[]>;
   setMessagesForThread: (
     threadId: string,
@@ -104,6 +104,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     verifiedOnly: false,
   });
   const hasUserRef = useRef(false);
+  const modeRef = useRef<AppMode>(mode);
+  modeRef.current = mode;
+  const matchesFetchedAtRef = useRef(0);
+  const chatsFetchedAtRef = useRef(0);
 
   const showToast = useCallback((message: string, durationMs = 3800) => {
     setToast(message);
@@ -128,7 +132,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const refreshMatches = useCallback(async () => {
+  const refreshMatches = useCallback(async (force = false) => {
+    if (!force && matchesFetchedAtRef.current > 0 && Date.now() - matchesFetchedAtRef.current < 15_000) {
+      return;
+    }
     try {
       const overview = await frienlyApi.dating.overview();
       const friendItems: MatchConnection[] = overview.friends.map((f) => ({
@@ -153,15 +160,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       );
       setIncomingRequests(overview.incoming);
       setMatchesLoaded(true);
+      matchesFetchedAtRef.current = Date.now();
     } catch {
     }
   }, []);
 
-  const refreshChats = useCallback(async () => {
+  const refreshChats = useCallback(async (force = false) => {
+    if (!force && chatsFetchedAtRef.current > 0 && Date.now() - chatsFetchedAtRef.current < 15_000) {
+      return;
+    }
     try {
       const res = await frienlyApi.chats.list();
       setConversations(res.conversations);
       setChatsLoaded(true);
+      chatsFetchedAtRef.current = Date.now();
     } catch {
     }
   }, []);
@@ -195,10 +207,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           }
         }
         if (res.user.preferences) {
-          const modePref =
-            (res.user.modes && !res.user.modes.friendEnabled && res.user.modes.datingEnabled
+          const activeMode =
+            res.user.modes && !res.user.modes.friendEnabled && res.user.modes.datingEnabled
               ? "dating"
-              : mode) === "friend"
+              : modeRef.current;
+          const modePref =
+            activeMode === "friend"
               ? res.user.preferences.friendInterestedIn?.[0]
               : res.user.preferences.datingInterestedIn?.[0];
           setFilters((prev) => ({
@@ -214,10 +228,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         } else {
           void refreshNotifications();
         }
-        void refreshMatches();
-        void refreshChats();
+        void refreshMatches(true);
+        void refreshChats(true);
       } catch {
         hasUserRef.current = false;
+        matchesFetchedAtRef.current = 0;
+        chatsFetchedAtRef.current = 0;
         setUser(null);
         setNotifications([]);
         setConnections([]);
@@ -232,7 +248,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setAuthLoading(false);
       }
     },
-    [mode, refreshNotifications, refreshMatches, refreshChats]
+    [refreshNotifications, refreshMatches, refreshChats]
   );
 
   useEffect(() => {
@@ -267,6 +283,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await frienlyApi.auth.logout();
     } finally {
       hasUserRef.current = false;
+      matchesFetchedAtRef.current = 0;
+      chatsFetchedAtRef.current = 0;
       setUser(null);
       setNotifications([]);
       setConnections([]);

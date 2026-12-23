@@ -139,44 +139,52 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
       orderBy: { joinedAt: "desc" },
     });
 
-    const conversations = await Promise.all(
-      memberships
-        .filter((m) => {
-          const peer = m.conversation.members[0]?.user;
-          return (
-            peer &&
-            !blockedIds.includes(peer.id) &&
-            peer.status === "ACTIVE" &&
-            !peer.deletedAt
-          );
-        })
-        .map(async (m) => {
-          const unreadCount = await prisma.message.count({
+    const activeMemberships = memberships.filter((m) => {
+      const peer = m.conversation.members[0]?.user;
+      return (
+        peer &&
+        !blockedIds.includes(peer.id) &&
+        peer.status === "ACTIVE" &&
+        !peer.deletedAt
+      );
+    });
+
+    const convoIds = activeMemberships.map((m) => m.conversationId);
+    const unreadRows =
+      convoIds.length > 0
+        ? await prisma.message.groupBy({
+            by: ["conversationId"],
             where: {
-              conversationId: m.conversationId,
+              conversationId: { in: convoIds },
               senderId: { not: userId },
               readAt: null,
             },
-          });
-          const peerUser = m.conversation.members[0]?.user;
-          return {
-            id: m.conversation.id,
-            mode: m.conversation.mode,
-            isConnected: Boolean(
-              m.conversation.friendshipId || m.conversation.matchId
-            ),
-            peer: peerUser
-              ? {
-                  ...peerUser,
-                  avatarId: extractAvatarId(peerUser.photos),
-                  photos: [],
-                }
-              : peerUser,
-            lastMessage: m.conversation.messages[0] ?? null,
-            unreadCount,
-          };
-        })
+            _count: { _all: true },
+          })
+        : [];
+    const unreadMap = new Map(
+      unreadRows.map((row) => [row.conversationId, row._count._all])
     );
+
+    const conversations = activeMemberships.map((m) => {
+      const peerUser = m.conversation.members[0]?.user;
+      return {
+        id: m.conversation.id,
+        mode: m.conversation.mode,
+        isConnected: Boolean(
+          m.conversation.friendshipId || m.conversation.matchId
+        ),
+        peer: peerUser
+          ? {
+              ...peerUser,
+              avatarId: extractAvatarId(peerUser.photos),
+              photos: [],
+            }
+          : peerUser,
+        lastMessage: m.conversation.messages[0] ?? null,
+        unreadCount: unreadMap.get(m.conversationId) ?? 0,
+      };
+    });
 
     res.json({ conversations });
   });

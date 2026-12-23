@@ -214,13 +214,11 @@ export default function SmartMatchHomePage() {
       setMatchPick(payload.pick);
       setLiveConversationId(payload.conversationId);
       setPhase("live_opening");
-      void refreshChats();
+      void refreshChats(true);
       playMatchChime();
       flashTabNotice(`Matched with ${payload.pick.displayName}!`);
       showToast(`Live match with ${payload.pick.displayName}! Opening chat...`);
-      setTimeout(() => {
-        router.push(`/chats?thread=${payload.conversationId}`);
-      }, 250);
+      router.push(`/chats?thread=${payload.conversationId}`);
     };
 
     const onPresenceUpdate = (payload: {

@@ -490,14 +490,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user || isAuthRoute) return;
+    router.prefetch("/");
+    router.prefetch("/matches");
+    router.prefetch("/chats");
+    router.prefetch("/profile");
+  }, [user, isAuthRoute, router]);
+
+  useEffect(() => {
+    if (!user || isAuthRoute) return;
     const socket = getChatSocket();
     const onDirectOpen = (payload: {
       conversationId?: string;
       mode?: "friend" | "dating";
     }) => {
       if (!payload?.conversationId) return;
-      void refreshChats();
-      void refreshMatches();
+      void refreshChats(true);
+      void refreshMatches(true);
       setLiveInvite(null);
       if (activeLiveChat || pathname.startsWith("/chats")) return;
       playMatchChime();
@@ -545,14 +553,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         payload.type === "LIKE_RECEIVED" ||
         payload.type === "NEW_MATCH"
       ) {
-        void refreshMatches();
+        void refreshMatches(true);
       }
       if (
         payload.type === "NEW_MESSAGE" ||
         payload.type === "FRIEND_ACCEPTED" ||
         payload.type === "NEW_MATCH"
       ) {
-        void refreshChats();
+        void refreshChats(true);
       }
       if (payload.type === "LIVE_INVITE") return;
       const inChatsVisible =
