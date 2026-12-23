@@ -68,7 +68,7 @@ interface AppStateContextValue {
   pendingNavHref: string | null;
   setPendingNavHref: (href: string | null) => void;
   toast: string | null;
-  showToast: (message: string) => void;
+  showToast: (message: string, durationMs?: number) => void;
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
@@ -105,11 +105,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   });
   const hasUserRef = useRef(false);
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, durationMs = 3800) => {
     setToast(message);
     setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
-    }, 2800);
+    }, durationMs);
   }, []);
 
   const refreshNotifications = useCallback(async () => {

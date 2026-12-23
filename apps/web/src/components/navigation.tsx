@@ -397,6 +397,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [leavingChat, setLeavingChat] = useState(false);
   const [showPermPrompt, setShowPermPrompt] = useState(false);
   const [requestingPerm, setRequestingPerm] = useState(false);
+  const [liveNotice, setLiveNotice] = useState<NotificationItem | null>(null);
   const [liveInvite, setLiveInvite] = useState<{
     seekerId: string;
     mode: "friend" | "dating";
@@ -430,14 +431,37 @@ export function AppShell({ children }: { children: ReactNode }) {
       setShowPermPrompt(false);
       return;
     }
-    const perm = getNotificationPermission();
-    const dismissed = sessionStorage.getItem("frienly_notif_prompt_dismissed") === "1";
-    if (perm === "default" && !dismissed) {
-      const timer = setTimeout(() => setShowPermPrompt(true), 1200);
-      return () => clearTimeout(timer);
-    }
-    setShowPermPrompt(false);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedulePrompt = (delayMs: number) => {
+      if (timer) clearTimeout(timer);
+      if (getNotificationPermission() === "default") {
+        timer = setTimeout(() => {
+          if (getNotificationPermission() === "default") {
+            setShowPermPrompt(true);
+          }
+        }, delayMs);
+      } else {
+        setShowPermPrompt(false);
+      }
+    };
+    schedulePrompt(900);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        schedulePrompt(700);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [user, isAuthRoute]);
+
+  useEffect(() => {
+    if (!liveNotice) return;
+    const t = setTimeout(() => setLiveNotice(null), 5500);
+    return () => clearTimeout(t);
+  }, [liveNotice]);
 
   async function handleAllowNotifications() {
     if (requestingPerm) return;
@@ -446,14 +470,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       const result = await requestNotificationPermission();
       setShowPermPrompt(false);
       if (result === "granted") {
-        showToast("Notifications enabled! You'll get instant alerts.");
+        showToast("Notifications enabled! You'll get instant alerts.", 4000);
         showBrowserNotification({
           title: "Frienly alerts are ON",
           body: "We'll notify you for friend requests, likes, matches, and messages.",
           tag: "frienly-welcome",
         });
       } else if (result === "denied") {
-        showToast("Blocked in browser. You can enable it anytime in site settings.");
+        showToast("Blocked in browser. Enable it anytime in site settings.", 4500);
       }
     } finally {
       setRequestingPerm(false);
@@ -461,9 +485,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   function dismissPermPrompt() {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("frienly_notif_prompt_dismissed", "1");
-    }
     setShowPermPrompt(false);
   }
 
@@ -540,15 +561,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         !document.hidden;
       if (payload.type === "NEW_MESSAGE" && inChatsVisible) return;
       playMatchChime();
-      flashTabNotice(payload.title);
+      flashTabNotice(`${payload.title} — ${payload.body}`);
       const target = notificationRoute(payload.type);
       showBrowserNotification({
         title: payload.title,
         body: payload.body,
-        tag: `notice-${payload.type}`,
+        tag: `notice-${payload.type}-${payload.id}`,
         onClick: () => router.push(target),
       });
-      showToast(payload.title);
+      setLiveNotice(payload);
     };
     socket.on("match:direct_open", onDirectOpen);
     socket.on("smartmatch:invite", onLiveInvite);
@@ -891,10 +912,50 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {liveNotice && !activeLiveChat && (
+        <div
+          role="alert"
+          className="fixed top-3 right-3 left-3 z-50 mx-auto max-w-md rounded-2xl border border-[#E8D7F0] bg-white p-3.5 shadow-[0_14px_34px_-10px_rgba(48,27,53,0.3)] md:left-auto md:w-96"
+        >
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F4DFF0] text-[#D978C7]">
+              <Bell className="h-4 w-4" />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const target = notificationRoute(liveNotice.type);
+                setLiveNotice(null);
+                router.push(target);
+              }}
+              className="min-w-0 flex-1 text-left"
+            >
+              <p className="text-xs font-bold text-[#301B35]">
+                {liveNotice.title}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#6D5E70]">
+                {liveNotice.body}
+              </p>
+              <p className="mt-1 text-[10px] font-semibold text-[#D978C7]">
+                Tap to open
+              </p>
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss alert"
+              onClick={() => setLiveNotice(null)}
+              className="rounded-full p-1 text-[#8A7C8D] hover:bg-[#FBF5FA]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#301B35] px-4 py-2 text-xs font-medium whitespace-nowrap text-white shadow-lg md:bottom-6"
+          className="fixed bottom-20 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl bg-[#301B35] px-4 py-2 text-center text-xs font-medium text-white shadow-lg md:bottom-6"
         >
           {toast}
         </div>

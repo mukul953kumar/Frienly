@@ -107,8 +107,8 @@ datingRouter.post(
       await pushNotification(getIo(), {
         userId: toUserId,
         type: "LIKE_RECEIVED",
-        title: "Someone liked your profile",
-        body: "Open Matches or Discover in Dating Mode to check it out.",
+        title: "New Like in Dating Mode",
+        body: "Someone liked your profile in Dating Mode. Open Discover or Matches to check!",
       });
       void maybeSendOfflineWakeupEmail(toUserId, "DATING_LIKE").catch(() => {});
       res.json({ matched: false });
