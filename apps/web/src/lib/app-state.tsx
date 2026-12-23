@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { frienlyApi } from "@/lib/api";
+import { unsubscribeFromWebPush } from "@/lib/notify";
 import { getChatSocket } from "@/lib/socket";
 import type {
   AppMode,
@@ -281,6 +282,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     try {
+      await unsubscribeFromWebPush();
       await frienlyApi.auth.logout();
     } finally {
       hasUserRef.current = false;

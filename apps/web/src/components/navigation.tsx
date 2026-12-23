@@ -25,6 +25,7 @@ import {
   playMatchChime,
   requestNotificationPermission,
   showBrowserNotification,
+  subscribeToWebPush,
 } from "@/lib/notify";
 import { getChatSocket } from "@/lib/socket";
 import type { DiscoveryCandidate, NotificationItem } from "@/types";
@@ -78,6 +79,7 @@ export function TopHeader({
     const result = await requestNotificationPermission();
     setPermState(result);
     if (result === "granted") {
+      void subscribeToWebPush();
       showToast("Notifications enabled! You won't miss any activity.");
     } else if (result === "denied") {
       showToast("Enable notifications in your browser site settings.");
@@ -435,6 +437,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       setShowPermPrompt(false);
       return;
     }
+    const perm = getNotificationPermission();
+    if (perm === "granted") {
+      void subscribeToWebPush();
+    }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedulePrompt = (delayMs: number) => {
       if (timer) clearTimeout(timer);
@@ -474,11 +480,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       const result = await requestNotificationPermission();
       setShowPermPrompt(false);
       if (result === "granted") {
+        void subscribeToWebPush();
         showToast("Notifications enabled! You'll get instant alerts.", 4000);
         showBrowserNotification({
           title: "Frienly alerts are ON",
           body: "We'll notify you for friend requests, likes, matches, and messages.",
           tag: "frienly-welcome",
+          url: "/",
         });
       } else if (result === "denied") {
         showToast("Blocked in browser. Enable it anytime in site settings.", 4500);
@@ -553,6 +561,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         title: payload.title,
         body: payload.body,
         tag: `notice-${payload.type}-${payload.id}`,
+        url: target,
         onClick: () => router.push(target),
       });
       setLiveNotice(payload);
@@ -589,6 +598,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         title: payload.mode === "dating" ? "It's a Match!" : "Friend match found!",
         body: "Opening your chat now.",
         tag: `match-${payload.conversationId}`,
+        url: `/chats?thread=${payload.conversationId}`,
         onClick: () => router.push(`/chats?thread=${payload.conversationId}`),
       });
       showToast(
@@ -616,6 +626,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ? "Find a Date live invite • Tap to open Frienly"
             : "Make Friends live invite • Tap to open Frienly",
         tag: `invite-${payload.seekerId}`,
+        url: "/",
         onClick: () => router.push("/"),
       });
     };

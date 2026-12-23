@@ -15,6 +15,7 @@ import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
 import { pushNotification } from "../../utils/notify";
 import { isUserOnline } from "../../utils/presence";
+import { sendWebPushToUser } from "../../utils/web-push";
 
 export function createDatingRouter(getIo: () => SocketServer | null = () => null) {
   const datingRouter = Router();
@@ -163,6 +164,13 @@ datingRouter.post(
     const io = getIo();
     io?.to(`user:${fromUserId}`).emit("notification:new", outcome.senderNotice);
     io?.to(`user:${toUserId}`).emit("notification:new", outcome.targetNotice);
+    void sendWebPushToUser(toUserId, {
+      title: outcome.targetNotice.title,
+      body: outcome.targetNotice.body,
+      type: outcome.targetNotice.type,
+      url: `/chats?thread=${outcome.conversationId}`,
+      tag: `frienly-match-${outcome.targetNotice.id}`,
+    }).catch(() => {});
 
     void maybeSendOfflineWakeupEmail(toUserId, "DATING_MATCH").catch(() => {});
 

@@ -1,5 +1,6 @@
 import type { Server as SocketServer } from "socket.io";
 import { prisma } from "../lib/prisma";
+import { sendWebPushToUser } from "./web-push";
 
 export async function pushNotification(
   io: SocketServer | null,
@@ -8,6 +9,7 @@ export async function pushNotification(
     type: string;
     title: string;
     body: string;
+    url?: string;
   }
 ) {
   const notification = await prisma.notification.create({
@@ -19,6 +21,13 @@ export async function pushNotification(
     },
   });
   io?.to(`user:${input.userId}`).emit("notification:new", notification);
+  void sendWebPushToUser(input.userId, {
+    title: input.title,
+    body: input.body,
+    type: input.type,
+    url: input.url,
+    tag: `frienly-${input.type}-${notification.id}`,
+  }).catch(() => {});
   return notification;
 }
 
@@ -43,6 +52,14 @@ export async function pushMessageNotification(
   const title = `New message from ${input.senderName}`;
   const preview = input.body.slice(0, 90);
 
+  void sendWebPushToUser(input.userId, {
+    title,
+    body: preview,
+    type: "NEW_MESSAGE",
+    url: "/chats",
+    tag: `frienly-msg-${input.senderName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+  }).catch(() => {});
+
   if (recentUnread) {
     io?.to(`user:${input.userId}`).emit("notification:new", {
       id: recentUnread.id,
@@ -55,10 +72,14 @@ export async function pushMessageNotification(
     return null;
   }
 
-  return pushNotification(io, {
-    userId: input.userId,
-    type: "NEW_MESSAGE",
-    title,
-    body: preview,
+  const notification = await prisma.notification.create({
+    data: {
+      userId: input.userId,
+      type: "NEW_MESSAGE",
+      title,
+      body: preview,
+    },
   });
+  io?.to(`user:${input.userId}`).emit("notification:new", notification);
+  return notification;
 }

@@ -388,6 +388,23 @@ export const frienlyApi = {
   notifications: {
     list: () => apiRequest<{ notifications: NotificationItem[] }>("/notifications"),
     readAll: () => apiRequest("/notifications/read-all", { method: "PATCH" }),
+    pushConfig: () =>
+      apiRequest<{ enabled: boolean; publicKey: string | null }>(
+        "/notifications/push/vapid-public-key"
+      ),
+    subscribePush: (sub: {
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+    }) =>
+      apiRequest<{ subscribed: boolean }>("/notifications/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify(sub),
+      }),
+    unsubscribePush: (endpoint: string) =>
+      apiRequest<{ unsubscribed: boolean }>("/notifications/push/unsubscribe", {
+        method: "POST",
+        body: JSON.stringify({ endpoint }),
+      }),
   },
   admin: {
     stats: () =>

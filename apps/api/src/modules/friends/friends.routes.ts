@@ -15,6 +15,7 @@ import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
 import { pushNotification } from "../../utils/notify";
 import { isUserOnline } from "../../utils/presence";
+import { sendWebPushToUser } from "../../utils/web-push";
 
 export function createFriendsRouter(getIo: () => SocketServer | null = () => null) {
   const friendsRouter = Router();
@@ -220,6 +221,13 @@ friendsRouter.patch(
     }, { timeout: 20000, maxWait: 10000 });
 
     getIo()?.to(`user:${existing.senderId}`).emit("notification:new", result.notification);
+    void sendWebPushToUser(existing.senderId, {
+      title: result.notification.title,
+      body: result.notification.body,
+      type: result.notification.type,
+      url: `/chats?thread=${result.conversationId}`,
+      tag: `frienly-accept-${result.notification.id}`,
+    }).catch(() => {});
 
     if (isUserOnline(existing.senderId)) {
       getIo()?.to(`user:${existing.senderId}`).emit("match:direct_open", {
