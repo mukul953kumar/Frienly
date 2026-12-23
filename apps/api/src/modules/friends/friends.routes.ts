@@ -13,6 +13,7 @@ import {
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
+import { pushNotification } from "../../utils/notify";
 import { isUserOnline } from "../../utils/presence";
 
 export function createFriendsRouter(getIo: () => SocketServer | null = () => null) {
@@ -49,6 +50,7 @@ friendsRouter.post(
         select: {
           status: true,
           deletedAt: true,
+          profile: { select: { displayName: true } },
           verification: { select: { livenessStatus: true } },
         },
       }),
@@ -117,13 +119,12 @@ friendsRouter.post(
       create: { senderId, receiverId },
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: receiverId,
-        type: "FRIEND_REQUEST",
-        title: "New friend request",
-        body: "Someone wants to connect in Friend Mode.",
-      },
+    const senderName = sender.profile?.displayName ?? "Someone";
+    await pushNotification(getIo(), {
+      userId: receiverId,
+      type: "FRIEND_REQUEST",
+      title: "New friend request",
+      body: `${senderName} wants to connect in Friend Mode.`,
     });
     void maybeSendOfflineWakeupEmail(receiverId, "FRIEND_REQUEST").catch(() => {});
 
@@ -164,6 +165,9 @@ friendsRouter.patch(
 
     const existing = await prisma.friendRequest.findUnique({
       where: { id: requestId },
+      include: {
+        receiver: { select: { profile: { select: { displayName: true } } } },
+      },
     });
     if (!existing || existing.receiverId !== userId) {
       throw new AppError(404, "REQUEST_NOT_FOUND", "Friend request not found");
@@ -202,17 +206,20 @@ friendsRouter.patch(
         friendshipId: friendship.id,
       });
 
-      await tx.notification.create({
+      const receiverName = existing.receiver.profile?.displayName ?? "Someone";
+      const notification = await tx.notification.create({
         data: {
           userId: existing.senderId,
           type: "FRIEND_ACCEPTED",
-          title: "Connection accepted",
-          body: "Your friend request was accepted. Say hello!",
+          title: "Friend request accepted",
+          body: `${receiverName} accepted your friend request. Say hello!`,
         },
       });
 
-      return { request: updated, friendship, conversationId: conversation.id };
+      return { request: updated, friendship, conversationId: conversation.id, notification };
     }, { timeout: 20000, maxWait: 10000 });
+
+    getIo()?.to(`user:${existing.senderId}`).emit("notification:new", result.notification);
 
     if (isUserOnline(existing.senderId)) {
       getIo()?.to(`user:${existing.senderId}`).emit("match:direct_open", {
@@ -221,7 +228,11 @@ friendsRouter.patch(
       });
     }
 
-    res.json(result);
+    res.json({
+      request: result.request,
+      friendship: result.friendship,
+      conversationId: result.conversationId,
+    });
   }
 );
 

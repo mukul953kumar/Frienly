@@ -19,9 +19,23 @@ import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
 import { FrienlyLogo, VerifiedBadge } from "@/components/ui-primitives";
-import { flashTabNotice, playMatchChime } from "@/lib/notify";
+import {
+  flashTabNotice,
+  getNotificationPermission,
+  playMatchChime,
+  requestNotificationPermission,
+  showBrowserNotification,
+} from "@/lib/notify";
 import { getChatSocket } from "@/lib/socket";
-import type { DiscoveryCandidate } from "@/types";
+import type { DiscoveryCandidate, NotificationItem } from "@/types";
+
+function notificationRoute(type: string) {
+  if (type === "FRIEND_REQUEST" || type === "LIKE_RECEIVED") return "/matches";
+  if (type === "FRIEND_ACCEPTED" || type === "NEW_MATCH" || type === "NEW_MESSAGE") {
+    return "/chats";
+  }
+  return "/";
+}
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -39,6 +53,7 @@ export function TopHeader({
   showBrand?: boolean;
   rightSlot?: ReactNode;
 }) {
+  const router = useRouter();
   const {
     user,
     mode,
@@ -46,12 +61,28 @@ export function TopHeader({
     markNotificationsRead,
     activeLiveChat,
     setPendingNavHref,
+    showToast,
   } = useAppState();
   const isDating = mode === "dating";
   const [notifOpen, setNotifOpen] = useState(false);
+  const [permState, setPermState] = useState<NotificationPermission | "unsupported">("granted");
   const unreadCount = notifications.filter((n) => !n.readAt).length;
   const avatarUrl =
     resolveAvatarUrl(user?.avatarId) || user?.photos?.[0]?.url || DEFAULT_AVATAR;
+
+  useEffect(() => {
+    setPermState(getNotificationPermission());
+  }, [notifOpen]);
+
+  async function enableAlerts() {
+    const result = await requestNotificationPermission();
+    setPermState(result);
+    if (result === "granted") {
+      showToast("Notifications enabled! You won't miss any activity.");
+    } else if (result === "denied") {
+      showToast("Enable notifications in your browser site settings.");
+    }
+  }
 
   function guardLink(e: MouseEvent<HTMLAnchorElement>, href: string) {
     if (activeLiveChat) {
@@ -131,7 +162,7 @@ export function TopHeader({
       </div>
 
       {notifOpen && (
-        <div className="absolute top-16 right-4 z-40 w-72 rounded-2xl border border-[#E8D7F0] bg-white p-3 shadow-lg">
+        <div className="absolute top-16 right-4 z-40 w-80 rounded-2xl border border-[#E8D7F0] bg-white p-3 shadow-lg">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-bold text-[#301B35]">Notifications</span>
             <button
@@ -143,6 +174,21 @@ export function TopHeader({
               <X className="h-4 w-4" />
             </button>
           </div>
+          {permState === "default" && (
+            <button
+              type="button"
+              onClick={() => void enableAlerts()}
+              className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D978C7] px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-[#C85FB5]"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              Allow Browser Notifications
+            </button>
+          )}
+          {permState === "denied" && (
+            <p className="mb-2 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[10px] text-amber-800">
+              Browser alerts are blocked. Allow them in your browser site settings to get instant alerts.
+            </p>
+          )}
           <div className="max-h-64 space-y-2 overflow-y-auto">
             {notifications.length === 0 ? (
               <p className="py-4 text-center text-xs text-[#8A7C8D]">
@@ -150,13 +196,23 @@ export function TopHeader({
               </p>
             ) : (
               notifications.map((n) => (
-                <div key={n.id} className="rounded-xl bg-[#FBF5FA] p-2.5">
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    const href = notificationRoute(n.type);
+                    if (activeLiveChat) setPendingNavHref(href);
+                    else router.push(href);
+                  }}
+                  className="w-full rounded-xl bg-[#FBF5FA] p-2.5 text-left transition hover:bg-[#F4DFF0]/60"
+                >
                   <p className="text-xs font-semibold text-[#301B35]">{n.title}</p>
                   <p className="text-[11px] text-[#8A7C8D]">{n.body}</p>
                   <p className="mt-1 text-[10px] text-[#D978C7]">
                     {new Date(n.createdAt).toLocaleString()}
                   </p>
-                </div>
+                </button>
               ))
             )}
           </div>
@@ -327,6 +383,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setPendingNavHref,
     refreshChats,
     refreshMatches,
+    prependNotification,
     showToast,
     conversations,
     incomingRequests,
@@ -338,6 +395,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
   const pendingReqCount = incomingRequests.length;
   const [leavingChat, setLeavingChat] = useState(false);
+  const [showPermPrompt, setShowPermPrompt] = useState(false);
+  const [requestingPerm, setRequestingPerm] = useState(false);
   const [liveInvite, setLiveInvite] = useState<{
     seekerId: string;
     mode: "friend" | "dating";
@@ -367,6 +426,48 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [liveInvite]);
 
   useEffect(() => {
+    if (!user || isAuthRoute || typeof window === "undefined") {
+      setShowPermPrompt(false);
+      return;
+    }
+    const perm = getNotificationPermission();
+    const dismissed = sessionStorage.getItem("frienly_notif_prompt_dismissed") === "1";
+    if (perm === "default" && !dismissed) {
+      const timer = setTimeout(() => setShowPermPrompt(true), 1200);
+      return () => clearTimeout(timer);
+    }
+    setShowPermPrompt(false);
+  }, [user, isAuthRoute]);
+
+  async function handleAllowNotifications() {
+    if (requestingPerm) return;
+    setRequestingPerm(true);
+    try {
+      const result = await requestNotificationPermission();
+      setShowPermPrompt(false);
+      if (result === "granted") {
+        showToast("Notifications enabled! You'll get instant alerts.");
+        showBrowserNotification({
+          title: "Frienly alerts are ON",
+          body: "We'll notify you for friend requests, likes, matches, and messages.",
+          tag: "frienly-welcome",
+        });
+      } else if (result === "denied") {
+        showToast("Blocked in browser. You can enable it anytime in site settings.");
+      }
+    } finally {
+      setRequestingPerm(false);
+    }
+  }
+
+  function dismissPermPrompt() {
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("frienly_notif_prompt_dismissed", "1");
+    }
+    setShowPermPrompt(false);
+  }
+
+  useEffect(() => {
     if (!user || isAuthRoute) return;
     const socket = getChatSocket();
     const onDirectOpen = (payload: {
@@ -380,6 +481,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (activeLiveChat || pathname.startsWith("/chats")) return;
       playMatchChime();
       flashTabNotice("New live match! Opening chat...");
+      showBrowserNotification({
+        title: payload.mode === "dating" ? "It's a Match!" : "Friend match found!",
+        body: "Opening your chat now.",
+        tag: `match-${payload.conversationId}`,
+        onClick: () => router.push(`/chats?thread=${payload.conversationId}`),
+      });
       showToast(
         payload.mode === "dating"
           ? "It's a match! Opening chat..."
@@ -398,12 +505,58 @@ export function AppShell({ children }: { children: ReactNode }) {
       setLiveInvite(payload);
       playMatchChime();
       flashTabNotice(`${payload.pick.displayName} wants to match right now!`);
+      showBrowserNotification({
+        title: `${payload.pick.displayName} wants to chat live!`,
+        body:
+          payload.mode === "dating"
+            ? "Find a Date live invite • Tap to open Frienly"
+            : "Make Friends live invite • Tap to open Frienly",
+        tag: `invite-${payload.seekerId}`,
+        onClick: () => router.push("/"),
+      });
+    };
+    const onNewNotification = (payload: NotificationItem) => {
+      if (!payload?.id || !payload?.title) return;
+      prependNotification(payload);
+      if (
+        payload.type === "FRIEND_REQUEST" ||
+        payload.type === "FRIEND_ACCEPTED" ||
+        payload.type === "LIKE_RECEIVED" ||
+        payload.type === "NEW_MATCH"
+      ) {
+        void refreshMatches();
+      }
+      if (
+        payload.type === "NEW_MESSAGE" ||
+        payload.type === "FRIEND_ACCEPTED" ||
+        payload.type === "NEW_MATCH"
+      ) {
+        void refreshChats();
+      }
+      if (payload.type === "LIVE_INVITE") return;
+      const inChatsVisible =
+        pathname.startsWith("/chats") &&
+        typeof document !== "undefined" &&
+        !document.hidden;
+      if (payload.type === "NEW_MESSAGE" && inChatsVisible) return;
+      playMatchChime();
+      flashTabNotice(payload.title);
+      const target = notificationRoute(payload.type);
+      showBrowserNotification({
+        title: payload.title,
+        body: payload.body,
+        tag: `notice-${payload.type}`,
+        onClick: () => router.push(target),
+      });
+      showToast(payload.title);
     };
     socket.on("match:direct_open", onDirectOpen);
     socket.on("smartmatch:invite", onLiveInvite);
+    socket.on("notification:new", onNewNotification);
     return () => {
       socket.off("match:direct_open", onDirectOpen);
       socket.off("smartmatch:invite", onLiveInvite);
+      socket.off("notification:new", onNewNotification);
     };
   }, [
     user,
@@ -412,6 +565,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname,
     refreshChats,
     refreshMatches,
+    prependNotification,
     showToast,
     router,
   ]);
@@ -685,6 +839,53 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="flex-1 rounded-full bg-[#D978C7] py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-60"
             >
               {acceptingInvite ? "Opening..." : "Chat Now"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPermPrompt && !activeLiveChat && !liveInvite && (
+        <div
+          role="dialog"
+          aria-label="Enable notifications"
+          className="fixed right-3 bottom-20 left-3 z-40 mx-auto max-w-md rounded-3xl border-2 border-[#D978C7] bg-white p-4 shadow-[0_14px_34px_-10px_rgba(217,120,199,0.55)] md:right-6 md:bottom-6 md:left-auto"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F4DFF0] text-[#D978C7]">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-bold text-[#301B35]">
+                Turn on instant notifications
+              </h3>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#6D5E70]">
+                Get notified immediately when someone sends a friend request, likes you, matches, or messages you.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss notification prompt"
+              onClick={dismissPermPrompt}
+              className="rounded-full p-1 text-[#8A7C8D] hover:bg-[#FBF5FA]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={dismissPermPrompt}
+              className="flex-1 rounded-full border border-[#E8D7F0] py-2 text-xs font-semibold text-[#6D5E70]"
+            >
+              Later
+            </button>
+            <button
+              type="button"
+              disabled={requestingPerm}
+              onClick={() => void handleAllowNotifications()}
+              className="flex-1 rounded-full bg-[#D978C7] py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#C85FB5] disabled:opacity-60"
+            >
+              {requestingPerm ? "Requesting..." : "Allow Notifications"}
             </button>
           </div>
         </div>

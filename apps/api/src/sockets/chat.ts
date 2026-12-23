@@ -21,6 +21,7 @@ import {
 } from "../utils/domain";
 import { containsSuspiciousLink } from "../utils/safety-checks";
 import { maybeSendOfflineWakeupEmail } from "../utils/mailer";
+import { pushMessageNotification, pushNotification } from "../utils/notify";
 import {
   addOnlineSocket,
   getOnlineUserCount,
@@ -246,6 +247,20 @@ async function pairLiveEntries(
     pick: toPeerCard(first, summaryForSecond),
   });
 
+  const modeLabel = first.mode === "dating" ? "Find a Date" : "Make Friends";
+  void pushNotification(io, {
+    userId: first.userId,
+    type: "NEW_MATCH",
+    title: "Live match found!",
+    body: `You were matched with ${second.displayName} in ${modeLabel}.`,
+  }).catch(() => {});
+  void pushNotification(io, {
+    userId: second.userId,
+    type: "NEW_MATCH",
+    title: "Live match found!",
+    body: `You were matched with ${first.displayName} in ${modeLabel}.`,
+  }).catch(() => {});
+
   return conversation.id;
 }
 
@@ -321,6 +336,15 @@ async function broadcastLiveInvites(io: SocketServer, seeker: LiveQueueEntry) {
       pick: toPeerCard(seeker, summary),
       expiresAt: now + 22_000,
     });
+    void pushNotification(io, {
+      userId: candidate.id,
+      type: "LIVE_INVITE",
+      title: `${seeker.displayName} wants to chat live!`,
+      body:
+        seeker.mode === "dating"
+          ? "Live invite in Find a Date. Open Frienly now."
+          : "Live invite in Make Friends. Open Frienly now.",
+    }).catch(() => {});
     sentCount++;
   }
 }
@@ -659,7 +683,14 @@ export function attachChatSocket(httpServer: HttpServer) {
       const members = await prisma.conversationMember.findMany({
         where: { conversationId },
         include: {
-          user: { select: { id: true, status: true, deletedAt: true } },
+          user: {
+            select: {
+              id: true,
+              status: true,
+              deletedAt: true,
+              profile: { select: { displayName: true } },
+            },
+          },
         },
       });
       const selfMember = members.find((m) => m.userId === userId);
@@ -688,6 +719,12 @@ export function attachChatSocket(httpServer: HttpServer) {
           conversationId,
           lastMessage: message,
         });
+        const senderName = selfMember.user.profile?.displayName ?? "Someone";
+        void pushMessageNotification(io, {
+          userId: peer.userId,
+          senderName,
+          body,
+        }).catch(() => {});
         void maybeSendOfflineWakeupEmail(peer.userId, "MESSAGE").catch(() => {});
       }
       ack?.({ ok: true, message });

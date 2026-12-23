@@ -13,6 +13,7 @@ import {
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
+import { pushMessageNotification, pushNotification } from "../../utils/notify";
 import { containsSuspiciousLink } from "../../utils/safety-checks";
 
 const sendMessageSchema = z.object({
@@ -386,6 +387,11 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
       }
 
       const [userAId, userBId] = orderedPair(userId, peerId);
+      const actor = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { profile: { select: { displayName: true } } },
+      });
+      const actorName = actor?.profile?.displayName ?? "Someone";
 
       if (conversation.mode === "FRIEND") {
         if (action === "SEND") {
@@ -411,6 +417,12 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
               },
               { timeout: 20000, maxWait: 10000 }
             );
+            void pushNotification(getIo(), {
+              userId: peerId,
+              type: "FRIEND_ACCEPTED",
+              title: "Friend request accepted",
+              body: `${actorName} accepted your friend request. Say hello!`,
+            }).catch(() => {});
           } else {
             const existingReq = await prisma.friendRequest.findUnique({
               where: { senderId_receiverId: { senderId: userId, receiverId: peerId } },
@@ -432,6 +444,12 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
               update: { status: "PENDING" },
               create: { senderId: userId, receiverId: peerId },
             });
+            void pushNotification(getIo(), {
+              userId: peerId,
+              type: "FRIEND_REQUEST",
+              title: "New friend request",
+              body: `${actorName} sent you a friend request in chat.`,
+            }).catch(() => {});
             void maybeSendOfflineWakeupEmail(peerId, "FRIEND_REQUEST").catch(() => {});
           }
         } else if (action === "ACCEPT") {
@@ -467,6 +485,12 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
             },
             { timeout: 20000, maxWait: 10000 }
           );
+          void pushNotification(getIo(), {
+            userId: peerId,
+            type: "FRIEND_ACCEPTED",
+            title: "Friend request accepted",
+            body: `${actorName} accepted your friend request. Say hello!`,
+          }).catch(() => {});
         } else {
           await prisma.friendRequest.updateMany({
             where: {
@@ -502,6 +526,19 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
               },
               { timeout: 20000, maxWait: 10000 }
             );
+            void pushNotification(getIo(), {
+              userId: peerId,
+              type: "NEW_MATCH",
+              title: "It's a Match!",
+              body: `You and ${actorName} matched in Dating Mode!`,
+            }).catch(() => {});
+          } else {
+            void pushNotification(getIo(), {
+              userId: peerId,
+              type: "LIKE_RECEIVED",
+              title: "Someone liked you in chat",
+              body: `${actorName} sent you a Like in Dating Mode.`,
+            }).catch(() => {});
           }
         } else {
           await prisma.like.upsert({
@@ -548,11 +585,18 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
       const members = await prisma.conversationMember.findMany({
         where: { conversationId },
         include: {
-          user: { select: { id: true, status: true, deletedAt: true } },
+          user: {
+            select: {
+              id: true,
+              status: true,
+              deletedAt: true,
+              profile: { select: { displayName: true } },
+            },
+          },
         },
       });
-      const isParticipant = members.some((m) => m.userId === userId);
-      if (!isParticipant) {
+      const selfMember = members.find((m) => m.userId === userId);
+      if (!selfMember) {
         throw new AppError(403, "FORBIDDEN", "Not a conversation participant");
       }
 
@@ -584,25 +628,12 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
       }
 
       if (peer) {
-        const recentUnread = await prisma.notification.findFirst({
-          where: {
-            userId: peer.userId,
-            type: "NEW_MESSAGE",
-            readAt: null,
-            createdAt: { gt: new Date(Date.now() - 60_000) },
-          },
-          select: { id: true },
-        });
-        if (!recentUnread) {
-          await prisma.notification.create({
-            data: {
-              userId: peer.userId,
-              type: "NEW_MESSAGE",
-              title: "New message",
-              body: req.body.body.slice(0, 80),
-            },
-          });
-        }
+        const senderName = selfMember.user.profile?.displayName ?? "Someone";
+        void pushMessageNotification(io, {
+          userId: peer.userId,
+          senderName,
+          body: req.body.body,
+        }).catch(() => {});
         void maybeSendOfflineWakeupEmail(peer.userId, "MESSAGE").catch(() => {});
       }
 

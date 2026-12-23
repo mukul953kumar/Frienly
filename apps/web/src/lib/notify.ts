@@ -43,3 +43,50 @@ export function flashTabNotice(label: string) {
   };
   document.addEventListener("visibilitychange", restore);
 }
+
+export function getNotificationPermission(): NotificationPermission | "unsupported" {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return "unsupported";
+  }
+  return Notification.permission;
+}
+
+export async function requestNotificationPermission(): Promise<NotificationPermission | "unsupported"> {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return "unsupported";
+  }
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return Notification.permission;
+  }
+}
+
+export function showBrowserNotification(input: {
+  title: string;
+  body: string;
+  tag?: string;
+  onClick?: () => void;
+}) {
+  if (
+    typeof window === "undefined" ||
+    !("Notification" in window) ||
+    Notification.permission !== "granted"
+  ) {
+    return;
+  }
+  try {
+    const notice = new Notification(input.title, {
+      body: input.body,
+      icon: "/icon.svg",
+      badge: "/icon.svg",
+      tag: input.tag,
+    });
+    notice.onclick = () => {
+      window.focus();
+      input.onClick?.();
+      notice.close();
+    };
+  } catch {
+  }
+}

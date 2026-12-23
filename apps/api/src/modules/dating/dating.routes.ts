@@ -13,6 +13,7 @@ import {
 } from "../../utils/domain";
 import { AppError } from "../../utils/errors";
 import { maybeSendOfflineWakeupEmail } from "../../utils/mailer";
+import { pushNotification } from "../../utils/notify";
 import { isUserOnline } from "../../utils/presence";
 
 export function createDatingRouter(getIo: () => SocketServer | null = () => null) {
@@ -46,6 +47,7 @@ datingRouter.post(
         select: {
           status: true,
           deletedAt: true,
+          profile: { select: { displayName: true } },
           verification: { select: { livenessStatus: true } },
         },
       }),
@@ -53,7 +55,7 @@ datingRouter.post(
         where: { id: toUserId },
         include: {
           modes: true,
-          profile: { select: { isPaused: true, isHidden: true } },
+          profile: { select: { displayName: true, isPaused: true, isHidden: true } },
           verification: { select: { livenessStatus: true } },
         },
       }),
@@ -102,13 +104,11 @@ datingRouter.post(
     });
 
     if (!reciprocal || reciprocal.isPass) {
-      await prisma.notification.create({
-        data: {
-          userId: toUserId,
-          type: "LIKE_RECEIVED",
-          title: "Someone liked your profile",
-          body: "Check Discover to see who catches your eye.",
-        },
+      await pushNotification(getIo(), {
+        userId: toUserId,
+        type: "LIKE_RECEIVED",
+        title: "Someone liked your profile",
+        body: "Open Matches or Discover in Dating Mode to check it out.",
       });
       void maybeSendOfflineWakeupEmail(toUserId, "DATING_LIKE").catch(() => {});
       res.json({ matched: false });
@@ -131,30 +131,43 @@ datingRouter.post(
         matchId: match.id,
       });
 
-      await tx.notification.createMany({
-        data: [
-          {
+      const senderName = sender.profile?.displayName ?? "Someone";
+      const targetName = target.profile?.displayName ?? "Someone";
+      const [senderNotice, targetNotice] = await Promise.all([
+        tx.notification.create({
+          data: {
             userId: fromUserId,
             type: "NEW_MATCH",
             title: "It's a Match!",
-            body: "You have a new mutual match in Dating Mode.",
+            body: `You matched with ${targetName} in Dating Mode.`,
           },
-          {
+        }),
+        tx.notification.create({
+          data: {
             userId: toUserId,
             type: "NEW_MATCH",
             title: "It's a Match!",
-            body: "You have a new mutual match in Dating Mode.",
+            body: `You matched with ${senderName} in Dating Mode.`,
           },
-        ],
-      });
+        }),
+      ]);
 
-      return { match, conversationId: conversation.id };
+      return {
+        match,
+        conversationId: conversation.id,
+        senderNotice,
+        targetNotice,
+      };
     }, { timeout: 20000, maxWait: 10000 });
+
+    const io = getIo();
+    io?.to(`user:${fromUserId}`).emit("notification:new", outcome.senderNotice);
+    io?.to(`user:${toUserId}`).emit("notification:new", outcome.targetNotice);
 
     void maybeSendOfflineWakeupEmail(toUserId, "DATING_MATCH").catch(() => {});
 
     if (isUserOnline(toUserId)) {
-      getIo()?.to(`user:${toUserId}`).emit("match:direct_open", {
+      io?.to(`user:${toUserId}`).emit("match:direct_open", {
         conversationId: outcome.conversationId,
         mode: "dating",
       });

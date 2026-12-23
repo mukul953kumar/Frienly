@@ -43,6 +43,7 @@ interface AppStateContextValue {
   filters: DiscoveryFilters;
   setFilters: (filters: DiscoveryFilters) => void;
   notifications: NotificationItem[];
+  prependNotification: (item: NotificationItem) => void;
   refreshNotifications: () => Promise<void>;
   markNotificationsRead: () => Promise<void>;
   connections: MatchConnection[];
@@ -118,6 +119,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     } catch {
       setNotifications([]);
     }
+  }, []);
+
+  const prependNotification = useCallback((item: NotificationItem) => {
+    setNotifications((prev) => {
+      const filtered = prev.filter((n) => n.id !== item.id);
+      return [item, ...filtered].slice(0, 50);
+    });
   }, []);
 
   const refreshMatches = useCallback(async () => {
@@ -296,6 +304,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         filters,
         setFilters,
         notifications,
+        prependNotification,
         refreshNotifications,
         markNotificationsRead,
         connections,
