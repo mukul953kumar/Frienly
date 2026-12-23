@@ -19,20 +19,13 @@ export const CARTOON_AVATARS: CartoonAvatarOption[] = [
   { id: "female-3", label: "Sunny Pony", gender: "Woman", dataUrl: "/avatars/female-3.jpg" },
   { id: "female-4", label: "Star Buns", gender: "Woman", dataUrl: "/avatars/female-4.jpg" },
   { id: "female-5", label: "Velvet Glam", gender: "Woman", dataUrl: "/avatars/female-5.jpg" },
+  { id: "female-6", label: "Lavender Beret", gender: "Woman", dataUrl: "/avatars/female-6.jpg" },
+  { id: "female-7", label: "Boho Curls", gender: "Woman", dataUrl: "/avatars/female-7.jpg" },
+  { id: "female-8", label: "Peach Hoodie", gender: "Woman", dataUrl: "/avatars/female-8.jpg" },
 ];
-
-const FALLBACK_AVATAR_MAP: Record<string, string> = {
-  "female-6": "/avatars/female-1.jpg",
-  "female-7": "/avatars/female-2.jpg",
-  "female-8": "/avatars/female-3.jpg",
-};
 
 export function resolveAvatarUrl(avatarId?: string | null) {
   if (!avatarId) return null;
   const clean = avatarId.replace(/^avatar:/, "");
-  return (
-    CARTOON_AVATARS.find((a) => a.id === clean)?.dataUrl ??
-    FALLBACK_AVATAR_MAP[clean] ??
-    null
-  );
+  return CARTOON_AVATARS.find((a) => a.id === clean)?.dataUrl ?? null;
 }
