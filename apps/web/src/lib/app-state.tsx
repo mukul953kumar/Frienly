@@ -44,7 +44,7 @@ interface AppStateContextValue {
   setFilters: (filters: DiscoveryFilters) => void;
   notifications: NotificationItem[];
   prependNotification: (item: NotificationItem) => void;
-  refreshNotifications: () => Promise<void>;
+  refreshNotifications: () => Promise<NotificationItem[]>;
   markNotificationsRead: () => Promise<void>;
   connections: MatchConnection[];
   setConnections: React.Dispatch<React.SetStateAction<MatchConnection[]>>;
@@ -120,8 +120,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     try {
       const res = await frienlyApi.notifications.list();
       setNotifications(res.notifications);
+      return res.notifications;
     } catch {
-      setNotifications([]);
+      return [];
     }
   }, []);
 

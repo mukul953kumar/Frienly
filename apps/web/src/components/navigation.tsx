@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -383,6 +383,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     setPendingNavHref,
     refreshChats,
     refreshMatches,
+    notifications,
+    refreshNotifications,
     prependNotification,
     showToast,
     conversations,
@@ -398,6 +400,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [showPermPrompt, setShowPermPrompt] = useState(false);
   const [requestingPerm, setRequestingPerm] = useState(false);
   const [liveNotice, setLiveNotice] = useState<NotificationItem | null>(null);
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const seededNotifsRef = useRef(false);
   const [liveInvite, setLiveInvite] = useState<{
     seekerId: string;
     mode: "friend" | "dating";
@@ -497,8 +501,79 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user, isAuthRoute, router]);
 
   useEffect(() => {
+    if (!user) {
+      seenNotifIdsRef.current.clear();
+      seededNotifsRef.current = false;
+      return;
+    }
+    if (!seededNotifsRef.current && notifications.length > 0) {
+      for (const n of notifications) seenNotifIdsRef.current.add(n.id);
+      seededNotifsRef.current = true;
+    }
+  }, [user, notifications]);
+
+  useEffect(() => {
     if (!user || isAuthRoute) return;
     const socket = getChatSocket();
+    const triggerNotificationAlert = (
+      payload: NotificationItem,
+      fromSocket: boolean
+    ) => {
+      if (!payload?.id || !payload?.title) return;
+      if (!fromSocket && seenNotifIdsRef.current.has(payload.id)) return;
+      seenNotifIdsRef.current.add(payload.id);
+      seededNotifsRef.current = true;
+      prependNotification(payload);
+      if (
+        payload.type === "FRIEND_REQUEST" ||
+        payload.type === "FRIEND_ACCEPTED" ||
+        payload.type === "LIKE_RECEIVED" ||
+        payload.type === "NEW_MATCH"
+      ) {
+        void refreshMatches(true);
+      }
+      if (
+        payload.type === "NEW_MESSAGE" ||
+        payload.type === "FRIEND_ACCEPTED" ||
+        payload.type === "NEW_MATCH"
+      ) {
+        void refreshChats(true);
+      }
+      if (payload.type === "LIVE_INVITE") return;
+      const inActiveThread =
+        typeof window !== "undefined" &&
+        pathname.startsWith("/chats") &&
+        window.location.search.includes("thread=") &&
+        !document.hidden;
+      if (payload.type === "NEW_MESSAGE" && inActiveThread) return;
+      playMatchChime();
+      flashTabNotice(`${payload.title} — ${payload.body}`);
+      const target = notificationRoute(payload.type);
+      showBrowserNotification({
+        title: payload.title,
+        body: payload.body,
+        tag: `notice-${payload.type}-${payload.id}`,
+        onClick: () => router.push(target),
+      });
+      setLiveNotice(payload);
+    };
+
+    const syncMissedNotifications = async () => {
+      const latest = await refreshNotifications();
+      if (!seededNotifsRef.current) {
+        for (const n of latest) seenNotifIdsRef.current.add(n.id);
+        seededNotifsRef.current = true;
+        return;
+      }
+      const unseenUnread = latest
+        .filter((n) => !n.readAt && !seenNotifIdsRef.current.has(n.id))
+        .reverse();
+      for (const n of unseenUnread.slice(-2)) {
+        triggerNotificationAlert(n, false);
+      }
+      for (const n of latest) seenNotifIdsRef.current.add(n.id);
+    };
+
     const onDirectOpen = (payload: {
       conversationId?: string;
       mode?: "friend" | "dating";
@@ -545,47 +620,39 @@ export function AppShell({ children }: { children: ReactNode }) {
       });
     };
     const onNewNotification = (payload: NotificationItem) => {
-      if (!payload?.id || !payload?.title) return;
-      prependNotification(payload);
-      if (
-        payload.type === "FRIEND_REQUEST" ||
-        payload.type === "FRIEND_ACCEPTED" ||
-        payload.type === "LIKE_RECEIVED" ||
-        payload.type === "NEW_MATCH"
-      ) {
-        void refreshMatches(true);
-      }
-      if (
-        payload.type === "NEW_MESSAGE" ||
-        payload.type === "FRIEND_ACCEPTED" ||
-        payload.type === "NEW_MATCH"
-      ) {
-        void refreshChats(true);
-      }
-      if (payload.type === "LIVE_INVITE") return;
-      const inChatsVisible =
-        pathname.startsWith("/chats") &&
-        typeof document !== "undefined" &&
-        !document.hidden;
-      if (payload.type === "NEW_MESSAGE" && inChatsVisible) return;
-      playMatchChime();
-      flashTabNotice(`${payload.title} — ${payload.body}`);
-      const target = notificationRoute(payload.type);
-      showBrowserNotification({
-        title: payload.title,
-        body: payload.body,
-        tag: `notice-${payload.type}-${payload.id}`,
-        onClick: () => router.push(target),
-      });
-      setLiveNotice(payload);
+      triggerNotificationAlert(payload, true);
     };
+    const onSocketConnect = () => {
+      void syncMissedNotifications();
+    };
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!socket.connected) socket.connect();
+      void syncMissedNotifications();
+    };
+
+    const pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible" && !socket.connected) {
+        socket.connect();
+        void syncMissedNotifications();
+      }
+    }, 15_000);
+
+    if (!socket.connected) socket.connect();
+    socket.on("connect", onSocketConnect);
     socket.on("match:direct_open", onDirectOpen);
     socket.on("smartmatch:invite", onLiveInvite);
     socket.on("notification:new", onNewNotification);
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
     return () => {
+      clearInterval(pollTimer);
+      socket.off("connect", onSocketConnect);
       socket.off("match:direct_open", onDirectOpen);
       socket.off("smartmatch:invite", onLiveInvite);
       socket.off("notification:new", onNewNotification);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
   }, [
     user,
@@ -594,6 +661,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname,
     refreshChats,
     refreshMatches,
+    refreshNotifications,
     prependNotification,
     showToast,
     router,

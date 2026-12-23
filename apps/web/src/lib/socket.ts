@@ -12,6 +12,10 @@ export function getChatSocket() {
     socketInstance = io(SOCKET_URL, {
       withCredentials: true,
       autoConnect: false,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       auth: (cb) => {
         cb({ token: getStoredSessionToken() });
       },
