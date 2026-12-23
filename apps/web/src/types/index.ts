@@ -149,6 +149,7 @@ export interface NotificationItem {
   type: string;
   title: string;
   body: string;
+  url?: string;
   readAt: string | null;
   createdAt: string;
 }

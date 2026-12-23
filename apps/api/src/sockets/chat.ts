@@ -724,6 +724,7 @@ export function attachChatSocket(httpServer: HttpServer) {
           userId: peer.userId,
           senderName,
           body,
+          conversationId,
         }).catch(() => {});
         void maybeSendOfflineWakeupEmail(peer.userId, "MESSAGE").catch(() => {});
       }

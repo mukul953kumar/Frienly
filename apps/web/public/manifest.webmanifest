@@ -1,8 +1,10 @@
 {
-  "name": "Frienly — Smart Friends & Dating",
+  "id": "/",
+  "name": "Frienly – Make Friends & Find Dates Online",
   "short_name": "Frienly",
-  "description": "Discover genuine people, make friends, find romantic connections and chat without gender-based barriers.",
+  "description": "Make genuine friends and find dates online with 18+ AI selfie verification, live matching, and zero paywalls.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#FBF5FA",
   "theme_color": "#D978C7",
@@ -10,7 +12,8 @@
     {
       "src": "/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

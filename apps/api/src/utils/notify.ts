@@ -20,7 +20,10 @@ export async function pushNotification(
       body: input.body,
     },
   });
-  io?.to(`user:${input.userId}`).emit("notification:new", notification);
+  io?.to(`user:${input.userId}`).emit("notification:new", {
+    ...notification,
+    ...(input.url ? { url: input.url } : {}),
+  });
   void sendWebPushToUser(input.userId, {
     title: input.title,
     body: input.body,
@@ -37,6 +40,7 @@ export async function pushMessageNotification(
     userId: string;
     senderName: string;
     body: string;
+    conversationId?: string;
   }
 ) {
   const recentUnread = await prisma.notification.findFirst({
@@ -51,13 +55,18 @@ export async function pushMessageNotification(
 
   const title = `New message from ${input.senderName}`;
   const preview = input.body.slice(0, 90);
+  const url = input.conversationId
+    ? `/chats?thread=${input.conversationId}`
+    : "/chats";
 
   void sendWebPushToUser(input.userId, {
     title,
     body: preview,
     type: "NEW_MESSAGE",
-    url: "/chats",
-    tag: `frienly-msg-${input.senderName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+    url,
+    tag: input.conversationId
+      ? `frienly-thread-${input.conversationId}`
+      : `frienly-msg-${input.senderName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
   }).catch(() => {});
 
   if (recentUnread) {
@@ -66,6 +75,7 @@ export async function pushMessageNotification(
       type: "NEW_MESSAGE",
       title,
       body: preview,
+      url,
       readAt: null,
       createdAt: new Date().toISOString(),
     });
@@ -80,6 +90,9 @@ export async function pushMessageNotification(
       body: preview,
     },
   });
-  io?.to(`user:${input.userId}`).emit("notification:new", notification);
+  io?.to(`user:${input.userId}`).emit("notification:new", {
+    ...notification,
+    url,
+  });
   return notification;
 }

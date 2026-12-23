@@ -19,6 +19,7 @@ import { useAppState } from "@/lib/app-state";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import { DEFAULT_AVATAR } from "@/lib/constants";
 import { FrienlyLogo, VerifiedBadge } from "@/components/ui-primitives";
+import { InstallAppButton } from "@/components/install-app-prompt";
 import {
   flashTabNotice,
   getNotificationPermission,
@@ -30,7 +31,8 @@ import {
 import { getChatSocket } from "@/lib/socket";
 import type { DiscoveryCandidate, NotificationItem } from "@/types";
 
-function notificationRoute(type: string) {
+function notificationRoute(type: string, url?: string) {
+  if (url && url.startsWith("/")) return url;
   if (type === "FRIEND_REQUEST" || type === "LIKE_RECEIVED") return "/matches";
   if (type === "FRIEND_ACCEPTED" || type === "NEW_MATCH" || type === "NEW_MESSAGE") {
     return "/chats";
@@ -112,6 +114,7 @@ export function TopHeader({
 
       <div className="flex items-center gap-2">
         {rightSlot}
+        <InstallAppButton variant="compact" className="md:hidden inline-flex items-center gap-1 rounded-full border border-[#D978C7]/40 bg-[#F4DFF0]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#301B35] transition hover:border-[#D978C7]" />
         {user ? (
           <>
             <button
@@ -203,7 +206,7 @@ export function TopHeader({
                   type="button"
                   onClick={() => {
                     setNotifOpen(false);
-                    const href = notificationRoute(n.type);
+                    const href = notificationRoute(n.type, n.url);
                     if (activeLiveChat) setPendingNavHref(href);
                     else router.push(href);
                   }}
@@ -509,6 +512,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user, isAuthRoute, router]);
 
   useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const nav = navigator as Navigator & {
+      setAppBadge?: (count?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    const total = unreadChats + pendingReqCount;
+    if (total > 0) {
+      void nav.setAppBadge?.(total).catch(() => {});
+    } else {
+      void nav.clearAppBadge?.().catch(() => {});
+    }
+  }, [unreadChats, pendingReqCount]);
+
+  useEffect(() => {
     if (!user) {
       seenNotifIdsRef.current.clear();
       seededNotifsRef.current = false;
@@ -556,7 +573,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (payload.type === "NEW_MESSAGE" && inActiveThread) return;
       playMatchChime();
       flashTabNotice(`${payload.title} — ${payload.body}`);
-      const target = notificationRoute(payload.type);
+      const target = notificationRoute(payload.type, payload.url);
       showBrowserNotification({
         title: payload.title,
         body: payload.body,
@@ -825,6 +842,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="space-y-2">
+          <InstallAppButton />
           <Link
             href={user ? "/safety" : "/auth"}
             onClick={(e) => handleNavClick(e, user ? "/safety" : "/auth")}
@@ -1011,7 +1029,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => {
-                const target = notificationRoute(liveNotice.type);
+                const target = notificationRoute(liveNotice.type, liveNotice.url);
                 setLiveNotice(null);
                 router.push(target);
               }}

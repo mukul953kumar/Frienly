@@ -641,6 +641,7 @@ export function createMessagesRouter(getIo: () => SocketServer | null) {
           userId: peer.userId,
           senderName,
           body: req.body.body,
+          conversationId,
         }).catch(() => {});
         void maybeSendOfflineWakeupEmail(peer.userId, "MESSAGE").catch(() => {});
       }
