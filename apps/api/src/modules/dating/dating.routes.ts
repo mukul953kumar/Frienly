@@ -375,12 +375,27 @@ datingRouter.get("/overview", async (req: AuthenticatedRequest, res) => {
 datingRouter.delete("/matches/:matchId", async (req: AuthenticatedRequest, res) => {
   const matchId = z.string().uuid().parse(req.params.matchId);
   const userId = req.auth!.userId;
-  await prisma.match.deleteMany({
+  const existing = await prisma.match.findFirst({
     where: {
       id: matchId,
       OR: [{ userAId: userId }, { userBId: userId }],
     },
+    select: { id: true, userAId: true, userBId: true },
   });
+  if (existing) {
+    await prisma.$transaction([
+      prisma.like.deleteMany({
+        where: {
+          isPass: false,
+          OR: [
+            { fromUserId: existing.userAId, toUserId: existing.userBId },
+            { fromUserId: existing.userBId, toUserId: existing.userAId },
+          ],
+        },
+      }),
+      prisma.match.delete({ where: { id: existing.id } }),
+    ]);
+  }
   res.json({ unmatched: true });
 });
 

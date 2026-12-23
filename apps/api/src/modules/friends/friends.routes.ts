@@ -301,12 +301,27 @@ friendsRouter.get("/", async (req: AuthenticatedRequest, res) => {
 friendsRouter.delete("/:friendshipId", async (req: AuthenticatedRequest, res) => {
   const friendshipId = z.string().uuid().parse(req.params.friendshipId);
   const userId = req.auth!.userId;
-  await prisma.friendship.deleteMany({
+  const existing = await prisma.friendship.findFirst({
     where: {
       id: friendshipId,
       OR: [{ userAId: userId }, { userBId: userId }],
     },
+    select: { id: true, userAId: true, userBId: true },
   });
+  if (existing) {
+    await prisma.$transaction([
+      prisma.friendRequest.deleteMany({
+        where: {
+          status: "ACCEPTED",
+          OR: [
+            { senderId: existing.userAId, receiverId: existing.userBId },
+            { senderId: existing.userBId, receiverId: existing.userAId },
+          ],
+        },
+      }),
+      prisma.friendship.delete({ where: { id: existing.id } }),
+    ]);
+  }
   res.json({ disconnected: true });
 });
 

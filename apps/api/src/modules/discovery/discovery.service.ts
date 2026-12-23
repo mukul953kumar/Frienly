@@ -102,7 +102,10 @@ export async function findCandidates(userId: string, query: DiscoverQueryInput) 
   } else {
     const [sentReqs, incomingReqs, friendships] = await Promise.all([
       prisma.friendRequest.findMany({
-        where: { senderId: userId },
+        where: {
+          senderId: userId,
+          status: { in: ["PENDING", "REJECTED"] },
+        },
         select: { receiverId: true },
       }),
       prisma.friendRequest.findMany({
